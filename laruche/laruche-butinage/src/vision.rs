@@ -178,6 +178,10 @@ pub fn lire_refus(corps: &str) -> Refus {
         || c.contains("no vision support")
         || c.contains("invalid content type: image")
         || (c.contains("image") && c.contains("not supported"))
+        // The built-in engine, before any request: the file has no vision
+        // projector linked (LaRuche local, in both languages).
+        || c.contains("no vision projector")
+        || c.contains("pas de projecteur vision")
     {
         return Refus::Certain;
     }
@@ -404,6 +408,12 @@ mod tests {
         V.get_or_init(|| Mutex::new(()))
             .lock()
             .unwrap_or_else(|e| e.into_inner())
+    }
+
+    #[test]
+    fn un_projecteur_absent_est_un_refus_certain() {
+        assert_eq!(lire_refus("LaRuche local: the model \"x\" has no vision projector linked, so it cannot read the image."), Refus::Certain);
+        assert_eq!(lire_refus("LaRuche local : le modèle « x » n'a pas de projecteur vision associé."), Refus::Certain);
     }
 
     #[test]

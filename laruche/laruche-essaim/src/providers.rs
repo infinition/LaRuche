@@ -915,8 +915,17 @@ pub struct DemandeLocale {
     pub avec_images: bool,
 }
 
+/// A refusal, with the HTTP status the essaim's weather should read it as:
+/// 400 for "this model cannot see the image" (the loop retries without the
+/// image, like any provider refusing one), 422 for a configuration problem
+/// that a retry cannot fix (model missing, engine failed).
+pub struct RefusLocal {
+    pub status: u16,
+    pub message: String,
+}
+
 pub type ResolveurLocal = std::sync::Arc<
-    dyn Fn(DemandeLocale) -> Pin<Box<dyn std::future::Future<Output = std::result::Result<ServeurLocal, String>> + Send>>
+    dyn Fn(DemandeLocale) -> Pin<Box<dyn std::future::Future<Output = std::result::Result<ServeurLocal, RefusLocal>> + Send>>
         + Send
         + Sync,
 >;
@@ -949,14 +958,16 @@ async fn laruche_local_chat_stream(
             .map(|a| a.iter().any(|x| x["kind"].as_str() == Some("image")))
             .unwrap_or(false)
     });
-    // A configuration problem, not a transport hiccup: 422 makes the retry
-    // loop stop at once instead of trying the same impossible start three times.
+    // The status carries the meaning: a missing vision projector is a 400 the
+    // weather recognises as an image refusal (retry without the image, the
+    // model is remembered as blind for a while); anything else is a 422 that
+    // stops the loop at once rather than retrying an impossible start.
     let serveur = resolveur(DemandeLocale { modele: model.to_string(), avec_images })
         .await
-        .map_err(|m| {
+        .map_err(|r| {
             anyhow::anyhow!(ProviderError {
-                status: 422,
-                body: m,
+                status: r.status,
+                body: r.message,
                 retry_after: None,
             })
         })?;

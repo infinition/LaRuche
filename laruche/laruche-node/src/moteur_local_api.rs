@@ -391,22 +391,33 @@ pub(crate) fn installer_resolveur(state: &Arc<AppState>) {
                     .map(nom_de_modele_chat)
                     .collect::<Vec<_>>()
                     .join(", ");
-                return Err(laruche_essaim::i18n::t(
-                    "local.chatModelUnknown",
-                    &lang,
-                    &[("m", nom.as_str()), ("liste", liste.as_str())],
-                ));
+                return Err(laruche_essaim::providers::RefusLocal {
+                    status: 422,
+                    message: laruche_essaim::i18n::t(
+                        "local.chatModelUnknown",
+                        &lang,
+                        &[("m", nom.as_str()), ("liste", liste.as_str())],
+                    ),
+                });
             };
             let cfg = config_chat_pour(&state, &m);
             if demande.avec_images && cfg.mmproj.is_none() {
                 // Said before the engine is even asked: the file has no vision
-                // projector linked, so the image would be refused or ignored.
-                return Err(laruche_essaim::i18n::t("local.chatNoVision", &lang, &[("m", nom.as_str())]));
+                // projector linked. As a 400 with the words the weather knows,
+                // the loop drops the image, tells the model it cannot see it,
+                // and goes on; the conversation keeps working afterwards.
+                return Err(laruche_essaim::providers::RefusLocal {
+                    status: 400,
+                    message: laruche_essaim::i18n::t("local.chatNoVision", &lang, &[("m", nom.as_str())]),
+                });
             }
             let alias = cfg.alias.clone();
             match state.moteur_local.demarrer(Role::Chat, cfg).await {
                 Ok(base) => Ok(laruche_essaim::providers::ServeurLocal { base, alias }),
-                Err(e) => Err(message_cause(&lang, e.cause, &e.message)),
+                Err(e) => Err(laruche_essaim::providers::RefusLocal {
+                    status: 422,
+                    message: message_cause(&lang, e.cause, &e.message),
+                }),
             }
         })
     }));

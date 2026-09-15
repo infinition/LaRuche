@@ -668,15 +668,29 @@ impl Session {
                 Message::System(t) | Message::User(t) | Message::Assistant(t) => t.len(),
                 Message::Thought { .. } => 0,
                 Message::PromptDebug { .. } => 0,
+                // An image is not text: a vision model turns it into a bounded
+                // number of tokens (a few hundred to a few thousand), whatever
+                // the size of its base64. Counting the base64 as characters
+                // showed a 1920x1080 photo as 200k tokens, seven times the
+                // window. Same bounded rule as the engine's own accountant
+                // (`cout_chars` in laruche-butinage).
                 Message::UserMultimodal { text, attachments } => {
-                    text.len() + attachments.iter().map(|a| a.data.len()).sum::<usize>() / 3
+                    text.len() + attachments.iter().map(|a| cout_piece_chars(a.data.len())).sum::<usize>()
                 }
                 Message::ToolCall { name, args } => name.len() + args.to_string().len(),
-                Message::Observation { tool, result, .. } => tool.len() + result.len(),
+                Message::Observation { tool, result, images, .. } => {
+                    tool.len() + result.len() + images.iter().map(|i| cout_piece_chars(i.len())).sum::<usize>()
+                }
             })
             .sum();
         total_chars / 4
     }
+}
+
+/// Characters "worth" of one attachment for the token estimate: bounded, like
+/// the engine's accountant, so a photo never reads as a novel.
+fn cout_piece_chars(octets_base64: usize) -> usize {
+    (octets_base64 / 8).clamp(2048, 16_384)
 }
 
 #[cfg(test)]
