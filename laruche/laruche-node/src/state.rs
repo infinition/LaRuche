@@ -169,6 +169,10 @@ pub(crate) struct PersistentState {
     /// completed, never silently turned into a saved choice.
     #[serde(default)]
     pub(crate) embeddings_resolu: Option<crate::embeddings_config::EmbeddingsConfig>,
+    /// Minutes without activity after which the local CHAT engine is unloaded
+    /// to give the memory back (0 or absent: never; it restarts on demand).
+    #[serde(default)]
+    pub(crate) moteur_chat_inactif_min: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -405,6 +409,8 @@ pub(crate) struct AppState {
     pub(crate) modeles_locaux: Arc<laruche_local::DossierModeles>,
     /// The model download queue.
     pub(crate) telechargements: Arc<laruche_local::Telechargements>,
+    /// Idle unload of the local chat engine, in minutes (0: never).
+    pub(crate) moteur_chat_inactif_min: RwLock<u32>,
     pub(crate) essaim_sessions: Arc<RwLock<HashMap<Uuid, Session>>>,
     pub(crate) active_context_stats: Arc<RwLock<HashMap<Uuid, ActiveContextStats>>>,
     /// De quoi arreter le run d'une session, depuis N'IMPORTE quelle connexion.
@@ -658,6 +664,7 @@ pub(crate) async fn save_persistent_state(state: &Arc<AppState>) {
         home_channel: state.essaim_config.read().await.home_channel.clone(),
         embeddings: state.embeddings_config.read().await.clone(),
         embeddings_resolu: state.embeddings_resolu.read().await.clone(),
+        moteur_chat_inactif_min: Some(*state.moteur_chat_inactif_min.read().await),
     };
     drop(logs);
     drop(dm);

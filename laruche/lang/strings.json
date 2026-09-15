@@ -5899,6 +5899,26 @@
     "en": "Engine stopped.",
     "fr": "Moteur arrêté."
   },
+  "settings.localIdleUnload": {
+    "en": "Unload the chat engine after",
+    "fr": "Décharger le moteur de chat après"
+  },
+  "settings.localIdleMin": {
+    "en": "min without activity (0 = never)",
+    "fr": "min sans activité (0 = jamais)"
+  },
+  "settings.localIdleHint": {
+    "en": "Frees the model's memory when you are away; the next message starts it again (a few seconds). The embeddings engine stays loaded.",
+    "fr": "Libère la mémoire du modèle quand vous êtes absent ; le message suivant le relance (quelques secondes). Le moteur des embeddings reste chargé."
+  },
+  "settings.localIdleSaved": {
+    "en": "The chat engine will unload after {n} min without activity.",
+    "fr": "Le moteur de chat sera déchargé après {n} min sans activité."
+  },
+  "settings.localIdleNever": {
+    "en": "The chat engine stays loaded.",
+    "fr": "Le moteur de chat reste chargé."
+  },
   "settings.navLocal": {
     "en": "Local models",
     "fr": "Modèles locaux"

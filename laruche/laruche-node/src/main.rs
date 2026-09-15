@@ -1628,6 +1628,7 @@ async fn main() -> Result<()> {
         moteur_local: moteur_local.clone(),
         modeles_locaux: modeles_locaux.clone(),
         telechargements: telechargements.clone(),
+        moteur_chat_inactif_min: RwLock::new(persistent.moteur_chat_inactif_min.unwrap_or(0)),
         essaim_sessions: sessions_arc.clone(),
         active_context_stats: Arc::new(RwLock::new(HashMap::new())),
         runs_actifs: Arc::new(RwLock::new(HashMap::new())),
@@ -1712,6 +1713,7 @@ async fn main() -> Result<()> {
     embeddings_config::spawn_affinage(&state);
     moteur_local_api::spawn_evenements_moteur(&state);
     moteur_local_api::spawn_demarrage_embeddings(&state);
+    moteur_local_api::spawn_dechargement_inactif(&state);
     modeles_api::spawn_evenements_telechargements(&state);
     // The "LaRuche local" chat provider: the essaim asks the node where a
     // model is served; the node starts the engine for it.

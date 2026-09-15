@@ -144,6 +144,52 @@ pub(crate) fn spawn_demarrage_embeddings(state: &Arc<AppState>) {
     });
 }
 
+/// Optional idle unload of the chat engine: checked every minute, the engine
+/// is stopped (not manually: the next request restarts it) when nothing has
+/// happened for the configured number of minutes and no run is in flight.
+/// The embeddings engine is never unloaded this way: the memory writes at
+/// any time and its model is small.
+pub(crate) fn spawn_dechargement_inactif(state: &Arc<AppState>) {
+    let state = state.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            let minutes = *state.moteur_chat_inactif_min.read().await;
+            if minutes == 0 {
+                continue;
+            }
+            if state.moteur_local.etat(Role::Chat).phase != Phase::Pret {
+                continue;
+            }
+            if !state.runs_actifs.read().await.is_empty() {
+                continue;
+            }
+            let Some(inactif) = state.moteur_local.inactif_depuis(Role::Chat) else { continue };
+            if inactif >= std::time::Duration::from_secs(minutes as u64 * 60) {
+                tracing::info!(minutes, "local chat engine unloaded after inactivity");
+                state.moteur_local.arreter(Role::Chat).await;
+            }
+        }
+    });
+}
+
+/// GET/POST /api/local/moteur/reglages - the engine-wide options.
+pub(crate) async fn api_reglages_get(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "inactif_min": *state.moteur_chat_inactif_min.read().await }))
+}
+
+pub(crate) async fn api_reglages_set(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(corps): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    exiger_admin(&state, &headers).await?;
+    let m = corps["inactif_min"].as_u64().unwrap_or(0).min(24 * 60) as u32;
+    *state.moteur_chat_inactif_min.write().await = m;
+    crate::state::save_persistent_state(&state).await;
+    Ok(Json(serde_json::json!({ "ok": true, "inactif_min": m })))
+}
+
 /// Relays engine phases to the event bus (`SystemStatus`, actor `moteur_local`).
 pub(crate) fn spawn_evenements_moteur(state: &Arc<AppState>) {
     for role in [Role::Chat, Role::Embeddings] {
@@ -216,6 +262,7 @@ pub(crate) async fn api_get(State(state): State<Arc<AppState>>) -> Json<serde_js
     .unwrap_or((None, None));
     Json(serde_json::json!({
         "binaire": resume_binaire(&m.binaire()),
+        "inactif_min": *state.moteur_chat_inactif_min.read().await,
         "chat": m.etat(Role::Chat),
         "embeddings": m.etat(Role::Embeddings),
         "ressources_chat": res_chat,

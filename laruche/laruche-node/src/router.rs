@@ -200,6 +200,10 @@ pub(crate) fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/local/moteur", get(moteur_local_api::api_get))
         .route("/api/local/moteur/redetecter", post(moteur_local_api::api_redetecter))
+        .route(
+            "/api/local/moteur/reglages",
+            get(moteur_local_api::api_reglages_get).post(moteur_local_api::api_reglages_set),
+        )
         .route("/api/local/moteur/:role/journal", get(moteur_local_api::api_journal))
         .route("/api/local/moteur/:role/arreter", post(moteur_local_api::api_arreter))
         .route("/api/local/moteur/:role/demarrer", post(moteur_local_api::api_demarrer))
