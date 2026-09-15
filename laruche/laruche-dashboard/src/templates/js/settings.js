@@ -722,6 +722,7 @@ LaRuche.Settings = (function(){
     { id:'general',      i18n:'settings.navGeneral',      icon:_ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>') },
     { id:'chat',         i18n:'settings.navChat',         icon:_ic('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>') },
     { id:'generation',   i18n:'settings.navGeneration',   icon:_ic('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z"/>') },
+    { id:'local',        i18n:'settings.navLocal',        icon:_ic('<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4"/><path d="M12 11v10"/>') },
     { id:'providers',    i18n:'settings.navModels',       icon:_ic('<path d="M9.5 2a4.5 4.5 0 0 0-4.4 5.6A4.5 4.5 0 0 0 4 16.5 4.5 4.5 0 0 0 12 19V4.5A2.5 2.5 0 0 0 9.5 2z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5V19a4.5 4.5 0 0 0 8-2.5 4.5 4.5 0 0 0-1.1-8.9A4.5 4.5 0 0 0 14.5 2z"/>') },
     { id:'voice',        i18n:'settings.navVoice',        icon:_ic('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/>') },
     { id:'reine',        i18n:'settings.navReine',        icon:_ic('<path d="M3 8l4 4 5-7 5 7 4-4v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>') },
@@ -1120,6 +1121,7 @@ LaRuche.Settings = (function(){
       case 'chat': loadChat(el); break;
       case 'generation': loadGeneration(el); break;
       case 'providers': loadProviders(el); break;
+      case 'local': loadLocalModels(el); break;
       case 'voice': loadVoice(el); break;
       case 'reine': loadReine(el); break;
       case 'capabilities': loadMcp(el); break;
@@ -1542,7 +1544,7 @@ LaRuche.Settings = (function(){
   function _providerIconHtml(p) {
     p = p || {};
     var provider = (p.provider || '').toLowerCase();
-    var fallback = provider === 'codex' ? 'AI' : provider === 'anthropic' ? 'A' : provider === 'ollama' ? 'O' : 'LL';
+    var fallback = provider === 'codex' ? 'AI' : provider === 'anthropic' ? 'A' : provider === 'ollama' ? 'O' : provider === 'laruche_local' ? '🐝' : 'LL';
     var favicon = _providerFaviconUrl(p.base_url);
     return '<span class="provider-favicon" aria-hidden="true">'+
       '<span class="provider-favicon-fallback">'+fallback+'</span>'+
@@ -1583,7 +1585,7 @@ LaRuche.Settings = (function(){
       var p = profiles[id];
       var isActive = (id === active.profile_id);
       var modelCount = (p.models || []).length;
-      var provLabel = p.provider === 'ollama' ? 'Ollama' : p.provider === 'anthropic' ? 'Anthropic' : p.provider === 'codex' ? 'ChatGPT Codex' : 'OpenAI-compat';
+      var provLabel = p.provider === 'ollama' ? 'Ollama' : p.provider === 'anthropic' ? 'Anthropic' : p.provider === 'codex' ? 'ChatGPT Codex' : p.provider === 'laruche_local' ? LaRuche.i18n.t('settings.localProviderType') : 'OpenAI-compat';
       // SHARED BY A PEER: base_url = private LAN IP (not loopback) -> separate card, read-only
       // (we don't re-share / edit someone else's provider).
       var _bu = (p.base_url||'').toLowerCase();
@@ -1619,7 +1621,7 @@ LaRuche.Settings = (function(){
       var codexAuthHtml = p.provider === 'codex'
         ? '<div id="codexAuthBox" class="codex-auth-inline">'+LaRuche.i18n.t('settings.codexLoading')+'</div>'
         : '';
-      var apiKeyHtml = p.provider === 'codex' ? '' :
+      var apiKeyHtml = (p.provider === 'codex' || p.provider === 'laruche_local') ? '' :
         '<div class="settings-row"><span class="settings-label">'+LaRuche.i18n.t('settings.apiKeyLabel')+'</span><span class="settings-value">'+(p.api_key?LaRuche.i18n.t('settings.apiKeySet'):LaRuche.i18n.t('settings.apiKeyNone'))+'</span></div>';
 
       var _vis = p.visibility || 'prive';
@@ -1638,7 +1640,9 @@ LaRuche.Settings = (function(){
         '</div>'+
         codexAuthHtml+
         '<div class="settings-row"><span class="settings-label">'+LaRuche.i18n.t('settings.typeLabel')+'</span><span class="settings-value">'+provLabel+'</span></div>'+
-        '<div class="settings-row"><span class="settings-label">URL</span><span class="settings-value" style="font-size:10px;word-break:break-all">'+LaRuche.Utils.esc(p.base_url)+'</span></div>'+
+        (p.provider === 'laruche_local'
+          ? '<div class="settings-card-desc" style="margin-top:4px">'+LaRuche.i18n.t('settings.localProviderDesc')+' <a href="#settings" onclick="setTimeout(function(){document.querySelector(\'.settings-tab-btn[data-tab=local]\').click();},50)">'+LaRuche.i18n.t('settings.navLocal')+'</a></div>'
+          : '<div class="settings-row"><span class="settings-label">URL</span><span class="settings-value" style="font-size:10px;word-break:break-all">'+LaRuche.Utils.esc(p.base_url)+'</span></div>')+
         apiKeyHtml+
         '<div class="settings-row"><span class="settings-label">'+LaRuche.i18n.t('settings.modelsLabel')+'</span><span class="settings-value">'+modelCount+'</span></div>'+
         credsHtml + addCredBtn +
@@ -1659,6 +1663,696 @@ LaRuche.Settings = (function(){
     }
     el.innerHTML = html;
     if(codexStatus.phase) renderCodexBox(codexStatus); else refreshCodexStatus();
+    // The memory's embedding model lives with the other models, at the top.
+    var embHost = document.createElement('div');
+    embHost.id = 'embeddingsCard';
+    el.insertBefore(embHost, el.firstChild);
+    loadEmbeddingsCard(embHost);
+  }
+
+  /* ── Local models (the GGUF files in <foyer>/models) ──────────────────
+   * Everything shown comes from the file headers or the catalog; nothing is
+   * inferred from a file name. States: available, incomplete (being copied),
+   * downloading, incompatible, not found. */
+  var _localModels = null;
+  function fmtOctets(n){
+    if(n == null) return '—';
+    if(n < 1024) return n+' o';
+    var u = ['Ko','Mo','Go','To'], i = -1;
+    do { n /= 1024; i++; } while(n >= 1024 && i < u.length-1);
+    return (n >= 100 ? Math.round(n) : n.toFixed(1))+' '+u[i];
+  }
+
+  async function loadLocalModels(el){
+    var t = LaRuche.i18n.t, esc = LaRuche.Utils.esc;
+    el.innerHTML = '<div class="settings-slot"><span class="settings-spin"></span>'+t('local.loading')+'</div>';
+    var d = {};
+    try { d = await fetch('/api/local/modeles', {cache:'no-store'}).then(function(r){return r.json();}); } catch(e) { el.innerHTML = '<div class="settings-card">'+esc(String(e))+'</div>'; return; }
+    _localModels = d;
+    var u = d.usages || {};
+    var html = '<div class="settings-card">'+
+      '<div class="settings-card-title">'+t('local.title')+'</div>'+
+      '<div class="settings-card-desc">'+t('local.desc')+'</div>'+
+      '<div class="settings-row"><span class="settings-label">'+t('local.folder')+'</span><span class="settings-value" style="font-size:10px;word-break:break-all">'+esc(d.dossier||'')+'</span></div>'+
+      '<div class="settings-row"><span class="settings-label">'+t('local.totalSize')+'</span><span class="settings-value">'+fmtOctets(d.taille_totale)+(d.espace_libre != null ? ' · '+t('local.free', {n: fmtOctets(d.espace_libre)}) : '')+'</span></div>'+
+      (d.moteur_present ? '' : '<div class="provider-runtime-note">'+t('local.noEngineNote')+'</div>')+
+      '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+
+        '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localOpenFolder()">'+t('local.openFolder')+'</button>'+
+        '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localRefresh()">'+t('local.refresh')+'</button>'+
+      '</div>'+
+      '<div style="margin-top:12px;font-size:11px;color:var(--text-dim)">'+t('local.importTitle')+'</div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px">'+
+        '<input class="form-input" id="localImportPath" list="localImportSuggest" placeholder="/…/modele.gguf" style="flex:1;min-width:220px;margin:0" spellcheck="false" oninput="LaRuche.Settings.localSuggest(this.value)">'+
+        '<datalist id="localImportSuggest"></datalist>'+
+        '<label style="font-size:11px;color:var(--text-dim);display:flex;align-items:center;gap:4px"><input type="radio" name="localImportMode" value="copier" checked> '+t('local.importCopy')+'</label>'+
+        '<label style="font-size:11px;color:var(--text-dim);display:flex;align-items:center;gap:4px"><input type="radio" name="localImportMode" value="reference"> '+t('local.importRef')+'</label>'+
+        '<button type="button" class="settings-save-btn" onclick="LaRuche.Settings.localImport()">'+t('local.importBtn')+'</button>'+
+      '</div>'+
+      '<div style="font-size:10px;color:var(--text-muted);margin-top:4px">'+t('local.importHint')+'</div>'+
+      '<div id="localImportResult" style="font-size:11px;margin-top:4px" aria-live="polite"></div>'+
+    '</div>';
+    // Recommendations for this machine: estimates, said as such.
+    var reco = {};
+    try { reco = await fetch('/api/local/recommandations', {cache:'no-store'}).then(function(r){return r.json();}); } catch(e) {}
+    if(reco.materiel){
+      var mt = reco.materiel;
+      var recoChat = (reco.chat||[]).find(function(c){ return c.cle === reco.chat_recommande; });
+      html += '<div class="settings-card">'+
+        '<div class="settings-card-title">'+t('local.recoTitle')+'</div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('local.recoMachine')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc(fmtOctets(mt.ram)+' RAM · '+(mt.gpu ? mt.gpu+' · ' : '')+(mt.vram ? fmtOctets(mt.vram)+' '+t('local.recoGpuMem')+' · ' : '')+mt.arch+(mt.prudence ? ' · '+t('local.recoNoGpuInfo') : ''))+'</span></div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('local.recoEmbeddings')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc(reco.embeddings.nom+' · ≈ '+fmtOctets(reco.embeddings.taille_mio*1048576))+(reco.embeddings.present ? ' · '+t('local.dlAlready') : '')+'</span></div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('local.recoChat')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc(recoChat ? recoChat.nom+' · ≈ '+fmtOctets(recoChat.taille_mio*1048576) : t('local.recoChatNone', {b: reco.budget_gio}))+'</span></div>'+
+        '<div style="font-size:10px;color:var(--text-muted);margin-top:4px">'+t('local.recoNote', {b: reco.budget_gio})+'</div>'+
+      '</div>';
+    }
+    // Downloads: queue first (what is happening), then the catalog and the URL form.
+    var dl = {};
+    try { dl = await fetch('/api/local/telechargements', {cache:'no-store'}).then(function(r){return r.json();}); } catch(e) {}
+    _localDl = dl;
+    html += '<div class="settings-card" id="localDlCard">'+
+      '<div class="settings-card-title">'+t('local.dlTitle')+'</div>'+
+      '<div id="localDlQueue">'+renderDlQueue(dl.taches||[])+'</div>'+
+      '<div style="margin-top:10px;font-size:11px;color:var(--text-dim)">'+t('local.dlCatalogTitle')+'</div>'+
+      '<div class="settings-card-desc">'+t('local.dlCatalogDesc')+'</div>'+
+      '<div class="settings-grid" style="margin-top:6px">'+(dl.catalogue||[]).map(renderCatalogEntry).join('')+'</div>'+
+      '<div style="margin-top:12px;font-size:11px;color:var(--text-dim)">'+t('local.dlUrlTitle')+'</div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px">'+
+        '<input class="form-input" id="localDlUrl" placeholder="https://huggingface.co/…/resolve/main/modele.gguf" style="flex:2;min-width:220px;margin:0" spellcheck="false">'+
+        '<input class="form-input" id="localDlSha" placeholder="sha256 ('+t('local.optional')+')" style="flex:1;min-width:160px;margin:0" spellcheck="false">'+
+        '<button type="button" class="settings-save-btn" onclick="LaRuche.Settings.localDlUrl()">'+t('local.dlUrlBtn')+'</button>'+
+      '</div>'+
+      '<div style="font-size:10px;color:var(--text-muted);margin-top:4px">'+t('local.dlUrlHint')+'</div>'+
+      '<div id="localDlResult" style="font-size:11px;margin-top:4px" aria-live="polite"></div>'+
+    '</div>';
+    var liste = d.modeles || [];
+    if(!liste.length){
+      html += '<div class="settings-card" style="color:var(--text-dim);font-size:12px">'+t('local.empty')+'</div>';
+    } else {
+      html += '<div class="settings-grid">';
+      liste.forEach(function(m){ html += renderLocalModelCard(m, u); });
+      html += '</div>';
+    }
+    el.innerHTML = html;
+  }
+
+  var _localDl = null;
+  function renderCatalogEntry(e){
+    var t = LaRuche.i18n.t, esc = LaRuche.Utils.esc;
+    var lang = LaRuche.i18n.get();
+    var deja = ((_localModels||{}).modeles||[]).some(function(m){ return m.fichier === e.fichier; });
+    var enCours = (((_localDl||{}).taches)||[]).some(function(x){ return x.source_catalogue === e.cle && (x.etat === 'en_cours' || x.etat === 'en_attente' || x.etat === 'verification'); });
+    var caps = (e.capacites||[]).map(function(c){ return {chat:t('local.capChat'), outils:t('local.capTools'), vision:t('local.capVision'), embeddings:t('local.capEmbeddings')}[c] || c; }).join(' · ');
+    return '<div class="settings-card" style="margin-bottom:0">'+
+      '<div class="settings-card-title" style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span>'+esc(e.nom)+'</span><span style="font-size:10px;color:var(--text-dim);font-weight:normal">'+esc(caps)+'</span></div>'+
+      '<div style="font-size:11px;color:var(--text-dim);line-height:1.4">'+esc(lang === 'en' ? e.description_en : e.description_fr)+'</div>'+
+      '<div class="settings-row" style="padding:3px 0"><span class="settings-label">'+t('local.dlSize')+'</span><span class="settings-value">≈ '+fmtOctets(e.taille_mio_approx*1048576)+(e.mmproj ? ' + '+t('local.dlPlusProjector') : '')+' · '+t('local.dlRam', {n:e.ram_gio_min})+'</span></div>'+
+      '<div class="settings-row" style="padding:3px 0"><span class="settings-label">'+t('local.dlLicence')+'</span><span class="settings-value" style="font-size:10px">'+esc(e.licence)+'</span></div>'+
+      '<div style="margin-top:6px">'+(deja ? '<span style="font-size:11px;color:var(--green)">'+t('local.dlAlready')+'</span>' : enCours ? '<span style="font-size:11px;color:var(--amber)">'+t('local.dlInProgress')+'</span>' :
+        '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localDlCatalog(\''+esc(e.cle)+'\')">'+t('local.dlGet')+'</button>')+'</div>'+
+    '</div>';
+  }
+  function dlStateLabel(x){
+    var t = LaRuche.i18n.t;
+    var s = {en_attente:t('local.dlQueued'), en_cours:t('local.dlDownloading'), en_pause:t('local.dlPaused'), verification:t('local.dlVerifying'), termine:t('local.dlDone'), erreur:t('local.dlFailed')}[x.etat] || x.etat;
+    if(x.cause && x.etat !== 'termine'){
+      var c = {url_invalide:t('local.dlCauseUrl'), http:t('local.dlCauseHttp'), page_html:t('local.dlCauseHtml'), pas_un_gguf:t('local.dlCauseGguf'), disque_insuffisant:t('local.dlCauseDisk'),
+               taille_inattendue:t('local.dlCauseSize'), checksum_invalide:t('local.dlCauseChecksum'), reseau:t('local.dlCauseNetwork'), annule:t('local.dlCauseCancelled'), autre:''}[x.cause];
+      if(c) s += ' · '+c;
+    }
+    return s;
+  }
+  function renderDlQueue(taches){
+    var t = LaRuche.i18n.t, esc = LaRuche.Utils.esc;
+    if(!taches.length) return '<div style="font-size:11px;color:var(--text-muted)">'+t('local.dlNone')+'</div>';
+    return taches.map(function(x){
+      var pct = (x.total && x.total > 0) ? Math.min(100, Math.floor(x.recu*100/x.total)) : null;
+      var actif = x.etat === 'en_cours';
+      var prog = x.total ? fmtOctets(x.recu)+' / '+fmtOctets(x.total)+(pct != null ? ' · '+pct+' %' : '') : fmtOctets(x.recu)+' · '+t('local.dlUnknownSize');
+      if(actif && x.vitesse_o_s) prog += ' · '+fmtOctets(Math.round(x.vitesse_o_s))+'/s';
+      if(actif && x.restant_estime_s != null) prog += ' · ≈ '+fmtDuree(x.restant_estime_s)+' '+t('local.dlLeft');
+      var verif = x.verification === 'sha256' ? t('local.dlVerifiedSha') : t('local.dlNotAuthenticated');
+      var actions = '';
+      if(actif || x.etat === 'en_attente') actions += '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localDlAction(\''+esc(x.id)+'\',\'annuler\')">'+t('local.dlCancel')+'</button>';
+      if(x.etat === 'en_pause' || (x.etat === 'erreur' && x.reprise_possible)) actions += '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localDlAction(\''+esc(x.id)+'\',\'reprendre\')">'+t('local.dlResume')+'</button>';
+      if(!actif && x.etat !== 'verification') actions += '<button type="button" class="mem2-tbtn" style="color:var(--text-dim)" onclick="LaRuche.Settings.localDlAction(\''+esc(x.id)+'\',\'supprimer\')">'+(x.etat === 'termine' ? t('local.dlDismiss') : t('local.dlDelete'))+'</button>';
+      var barCls = 'mem2-embed-bar'+(actif ? ' active' : '')+(x.etat === 'erreur' ? ' err' : '');
+      var indet = actif && pct == null;
+      return '<div style="padding:6px 0;border-top:1px solid var(--border)">'+
+        '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px"><span style="word-break:break-all"><strong>'+esc(x.nom)+'</strong> <span style="color:var(--text-muted)">'+esc(x.url_affichee)+'</span></span><span style="color:var(--text-dim)">'+esc(dlStateLabel(x))+'</span></div>'+
+        '<div class="'+barCls+'" role="progressbar" aria-valuemin="0" aria-valuemax="100"'+(pct != null ? ' aria-valuenow="'+pct+'"' : '')+' aria-label="'+esc(x.nom)+'" style="margin-top:4px"><div class="mem2-embed-fill" style="width:'+(pct != null ? pct : (indet ? 100 : 0))+'%;'+(indet ? 'opacity:.4' : '')+'"></div></div>'+
+        '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--text-muted);margin-top:3px"><span>'+esc(prog)+' · '+esc(verif)+'</span><span>'+actions+'</span></div>'+
+        (x.message && x.etat !== 'termine' ? '<div style="font-size:10px;color:var(--red);word-break:break-word">'+esc(x.message)+'</div>' : '')+
+      '</div>';
+    }).join('');
+  }
+  function fmtDuree(s){ s = Math.max(0, Math.round(s)); if(s < 60) return s+' s'; if(s < 3600) return Math.ceil(s/60)+' min'; return (s/3600).toFixed(1)+' h'; }
+  function localDlEvent(pl){
+    if(!pl || pl.status !== 'telechargements') return;
+    var q = document.getElementById('localDlQueue'); if(!q) return;
+    var avant = ((_localDl||{}).taches||[]).map(function(x){return x.id+':'+x.etat;}).join(',');
+    _localDl = _localDl || {}; _localDl.taches = pl.taches || [];
+    q.innerHTML = renderDlQueue(_localDl.taches);
+    var apres = _localDl.taches.map(function(x){return x.id+':'+x.etat;}).join(',');
+    // A file finished (or failed): the model list changed, redraw it.
+    if(avant !== apres && _localDl.taches.some(function(x){ return x.etat === 'termine'; })) localRefresh();
+  }
+  async function localDlCatalog(cle){
+    var t = LaRuche.i18n.t;
+    var out = document.getElementById('localDlResult');
+    if(out) out.textContent = t('local.dlAsking');
+    try {
+      var r = await fetch('/api/local/telechargements/catalogue', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({cle: cle})});
+      var d = await r.json();
+      if(!r.ok){ if(out) out.textContent = d.error || r.status; return; }
+      if(out) out.textContent = '';
+      LaRuche.Toast.show(t('local.dlStarted'), 'ok');
+      var dl = await fetch('/api/local/telechargements').then(function(x){return x.json();});
+      localDlEvent({status:'telechargements', taches: dl.taches});
+    } catch(e) { if(out) out.textContent = String(e); }
+  }
+  async function localDlUrl(){
+    var t = LaRuche.i18n.t;
+    var url = ((document.getElementById('localDlUrl')||{}).value||'').trim();
+    var sha = ((document.getElementById('localDlSha')||{}).value||'').trim();
+    var out = document.getElementById('localDlResult');
+    if(!url){ if(out) out.textContent = t('local.dlNeedUrl'); return; }
+    try {
+      var r = await fetch('/api/local/telechargements/url', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({url: url, sha256: sha || null})});
+      var d = await r.json();
+      if(!r.ok){ if(out) out.textContent = d.error || r.status; return; }
+      if(out) out.textContent = '';
+      LaRuche.Toast.show(t('local.dlStarted'), 'ok');
+      var dl = await fetch('/api/local/telechargements').then(function(x){return x.json();});
+      localDlEvent({status:'telechargements', taches: dl.taches});
+    } catch(e) { if(out) out.textContent = String(e); }
+  }
+  async function localDlAction(id, action){
+    try {
+      var r = await fetch('/api/local/telechargements/'+encodeURIComponent(id)+'/'+action, {method:'POST'});
+      var d = await r.json();
+      if(!r.ok){ LaRuche.Toast.show(d.error || r.status, 'err'); return; }
+      var dl = await fetch('/api/local/telechargements').then(function(x){return x.json();});
+      localDlEvent({status:'telechargements', taches: dl.taches});
+      if(action === 'supprimer') localRefresh();
+    } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
+  }
+  async function localRedownload(id){
+    try {
+      var r = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/retelecharger', {method:'POST'});
+      var d = await r.json();
+      if(!r.ok){ LaRuche.Toast.show(d.error || r.status, 'err'); return; }
+      LaRuche.Toast.show(LaRuche.i18n.t('local.dlStarted'), 'ok');
+      localRefresh();
+    } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
+  }
+
+  function localRoleLabel(m){
+    var t = LaRuche.i18n.t;
+    return {chat:t('local.roleChat'), embeddings:t('local.roleEmbeddings'), projecteur:t('local.roleProjector'), inconnu:t('local.roleUnknown')}[m.role] || m.role;
+  }
+  function localStateLabel(m){
+    var t = LaRuche.i18n.t;
+    return {disponible:t('local.stateAvailable'), incomplet:t('local.stateIncomplete'), telechargement:t('local.stateDownloading'), incompatible:t('local.stateIncompatible'), introuvable:t('local.stateMissing')}[m.etat] || m.etat;
+  }
+  function renderLocalModelCard(m, u){
+    var t = LaRuche.i18n.t, esc = LaRuche.Utils.esc;
+    var meta = m.meta || {};
+    var same = function(p){ return p && m.chemin && String(p) === String(m.chemin); };
+    var usages = [];
+    if(same(u.embeddings_reglage)) usages.push(t('local.usedEmbeddings'));
+    if(same(u.chat_moteur)) usages.push(t('local.usedChat'));
+    if(same(u.chat_projecteur)) usages.push(t('local.usedProjector'));
+    var stateCls = m.etat === 'disponible' ? 'var(--green)' : (m.etat === 'incompatible' || m.etat === 'introuvable') ? 'var(--red)' : 'var(--amber)';
+    var badges = '<span style="border:1px solid var(--border);border-radius:10px;padding:1px 7px;font-size:10px;color:var(--text-dim)">'+esc(localRoleLabel(m))+(m.role === 'inconnu' || (m.role !== 'projecteur' && !m.notes_role_force && !meta.architecture) ? '' : '')+'</span>'+
+      ' <span style="border:1px solid '+stateCls+';color:'+stateCls+';border-radius:10px;padding:1px 7px;font-size:10px">'+esc(localStateLabel(m))+'</span>'+
+      (m.externe ? ' <span style="border:1px solid var(--border);border-radius:10px;padding:1px 7px;font-size:10px;color:var(--text-muted)">'+t('local.external')+'</span>' : '')+
+      (m.doublon_de ? ' <span style="border:1px solid var(--amber);color:var(--amber);border-radius:10px;padding:1px 7px;font-size:10px">'+t('local.duplicate')+'</span>' : '');
+    var rows = '';
+    function row(k, v){ if(v == null || v === '') return; rows += '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+esc(t(k))+'</span><span class="settings-value" style="font-size:10px;text-align:right;word-break:break-all">'+esc(String(v))+'</span></div>'; }
+    row('local.file', m.fichier);
+    if(m.externe) row('local.path', m.chemin);
+    row('local.size', fmtOctets(m.taille));
+    row('local.quant', meta.quantification || (m.meta ? t('local.notVerified') : null));
+    row('local.arch', meta.architecture);
+    if(meta.contexte) row('local.context', meta.contexte);
+    if(meta.dimension && m.role === 'embeddings') row('local.dims', meta.dimension);
+    if(meta.taille_params) row('local.params', meta.taille_params);
+    if(m.role === 'chat'){
+      // The projector picker: the projector files of the folder; a link is
+      // "not verified" until a load with both files succeeds.
+      var projs = ((_localModels||{}).modeles||[]).filter(function(p){ return p.role === 'projecteur' && p.etat === 'disponible'; });
+      var sel = '<select class="form-select" style="margin:0;font-size:10px;padding:2px 6px;width:auto;max-width:100%" onchange="LaRuche.Settings.localSetProjector(\''+esc(m.id)+'\', this.value)">'+
+        '<option value="">'+t('local.visionNoProjector')+'</option>'+
+        projs.map(function(p){ return '<option value="'+esc(p.id)+'"'+(m.projecteur === p.id ? ' selected' : '')+'>'+esc(p.fichier)+'</option>'; }).join('')+'</select>';
+      var etat = m.projecteur ? (m.projecteur_verifie ? '<span style="color:var(--green)">'+t('local.visionOk')+'</span>' : '<span style="color:var(--amber)">'+t('local.visionUnverified')+'</span> <button type="button" class="mem2-tbtn" style="padding:1px 6px;font-size:10px" onclick="LaRuche.Settings.localVerifyProjector(\''+esc(m.id)+'\')">'+t('local.visionVerify')+'</button>') : '';
+      rows += '<div class="settings-row" style="padding:2px 0;flex-wrap:wrap"><span class="settings-label">'+t('local.vision')+'</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;font-size:10px">'+sel+etat+'</span></div>';
+      if(!projs.length && !m.projecteur) rows += '<div style="font-size:10px;color:var(--text-muted)">'+t('local.visionHint')+'</div>';
+    }
+    if(m.role === 'projecteur'){
+      var users = ((_localModels||{}).modeles||[]).filter(function(p){ return p.projecteur === m.id; }).map(function(p){ return p.nom; });
+      row('local.projectorUsedBy', users.length ? users.join(', ') : t('local.projectorUnused'));
+    }
+    if(usages.length) row('local.usedBy', usages.join(' · '));
+    if(m.source_url) row('local.source', m.source_url);
+    if(m.checksum) row('local.checksum', m.checksum_verifie ? t('local.checksumOk') : t('local.checksumUnverified'));
+    if(m.erreur) rows += '<div style="font-size:10px;color:var(--red);margin-top:4px;word-break:break-word">'+esc(m.erreur)+'</div>';
+    var actions = '';
+    if(m.etat === 'disponible' && (m.role === 'embeddings' || m.role === 'inconnu')){
+      actions += '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localUseEmbeddings(\''+esc(m.id)+'\')">'+t('local.useForEmbeddings')+'</button>';
+    }
+    if(m.role === 'inconnu' && m.etat === 'disponible'){
+      actions += '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localSetRole(\''+esc(m.id)+'\',\'chat\')">'+t('local.markChat')+'</button>'+
+                 '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localSetRole(\''+esc(m.id)+'\',\'embeddings\')">'+t('local.markEmbeddings')+'</button>';
+    }
+    if(m.etat === 'disponible' && (m.role === 'chat' || m.role === 'embeddings')) actions += '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localSettingsToggle(\''+esc(m.id)+'\')">'+t('local.settings')+'</button>';
+    if(m.source_url && !m.externe) actions += '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localRedownload(\''+esc(m.id)+'\')">'+t('local.redownload')+'</button>';
+    actions += '<button type="button" class="mem2-tbtn" style="color:var(--red)" onclick="LaRuche.Settings.localDelete(\''+esc(m.id)+'\')">'+(m.externe ? t('local.forget') : t('local.delete'))+'</button>';
+    return '<div class="settings-card" data-model-id="'+esc(m.id)+'">'+
+      '<div class="settings-card-title" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span style="word-break:break-word">'+esc(m.nom)+'</span><span>'+badges+'</span></div>'+
+      rows+
+      '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+actions+'</div>'+
+      '<div class="local-settings" id="localSettings-'+esc(m.id)+'" hidden></div>'+
+    '</div>';
+  }
+
+  /* Per-model engine settings: three levels, load-time only. Generation
+   * settings (temperature…) are the chat's, in Settings → Generation. */
+  var _localSettingsData = {};
+  async function localSettingsToggle(id){
+    var box = document.getElementById('localSettings-'+id); if(!box) return;
+    if(!box.hidden){ box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '<div class="settings-slot"><span class="settings-spin"></span>'+LaRuche.i18n.t('local.loading')+'</div>';
+    try {
+      var d = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/reglages', {cache:'no-store'}).then(function(r){return r.json();});
+      _localSettingsData[id] = d;
+      box.innerHTML = renderLocalSettings(id, d);
+    } catch(e) { box.innerHTML = '<div style="color:var(--red)">'+LaRuche.Utils.esc(String(e))+'</div>'; }
+  }
+  function lsField(id, key, label, hint, type, value, defVal, opts){
+    var t = LaRuche.i18n.t, esc = LaRuche.Utils.esc;
+    var modified = value != null && value !== '' && String(value) !== String(defVal == null ? '' : defVal);
+    var input;
+    if(type === 'select'){
+      input = '<select class="form-select" data-ls="'+key+'" style="margin:0">'+
+        '<option value="">'+t('local.lsDefault', {v: defVal == null ? '—' : String(defVal)})+'</option>'+
+        opts.map(function(o){ return '<option value="'+esc(o)+'"'+(String(value) === o ? ' selected' : '')+'>'+esc(o)+'</option>'; }).join('')+'</select>';
+    } else {
+      input = '<input class="form-input" data-ls="'+key+'" type="'+(type === 'number' ? 'number' : 'text')+'" value="'+esc(value == null ? '' : String(value))+'" placeholder="'+esc(defVal == null ? '' : String(defVal))+'" style="margin:0" spellcheck="false">';
+    }
+    return '<label style="display:grid;grid-template-columns:minmax(120px,1fr) minmax(140px,1.4fr);gap:8px;align-items:center;font-size:11px;color:var(--text-dim);padding:3px 0">'+
+      '<span>'+esc(label)+(modified ? ' <span style="color:var(--amber)" title="'+esc(t('local.lsModified'))+'">●</span>' : '')+(hint ? '<br><span style="font-size:10px;color:var(--text-muted)">'+esc(hint)+'</span>' : '')+'</span>'+input+'</label>';
+  }
+  function renderLocalSettings(id, d){
+    var t = LaRuche.i18n.t, esc = LaRuche.Utils.esc;
+    var r = d.reglages || {}, df = d.defaut || {}, emb = d.role === 'embeddings';
+    var est = d.estimation || {};
+    var ramOk = d.machine && est.total ? (est.total < d.machine.ram * 0.8) : null;
+    var html = '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border)">'+
+      '<div style="font-size:11px;font-weight:600;color:var(--text);margin-bottom:4px">'+t('local.lsTitle')+(d.charge ? ' · <span style="color:var(--amber);font-weight:normal">'+t('local.lsLoaded')+'</span>' : '')+'</div>'+
+      '<div style="font-size:10px;color:var(--text-muted);margin-bottom:6px">'+t('local.lsIntro')+'</div>'+
+      '<div style="font-size:10px;color:var(--text-dim);margin-bottom:6px">'+t('local.lsSimple')+'</div>'+
+      (emb ? '' : lsField(id, 'ctx', t('local.lsCtx'), t('local.lsCtxHint', {n: d.contexte_modele || '?'}), 'number', r.ctx, df.ctx))+
+      lsField(id, 'ngl', t('local.lsNgl'), d.machine && d.machine.acceleration ? t('local.lsNglHint') : t('local.lsNglCpuHint'), 'select', r.ngl, df.ngl, ['auto','all','0'])+
+      '<div style="font-size:10px;color:var(--text-dim);margin:6px 0 4px">'+t('local.lsEstimate')+' <strong>'+fmtOctets(est.total)+'</strong> ('+t('local.lsEstimateDetail', {p: fmtOctets(est.poids), k: fmtOctets(est.cache_kv), c: est.contexte})+')'+
+        (d.machine ? ' · '+t('local.lsMachine', {r: fmtOctets(d.machine.ram), t: d.machine.threads}) : '')+
+        (ramOk === false ? ' <span style="color:var(--red)">'+t('local.lsTooBig')+'</span>' : '')+
+        ' <span style="color:var(--text-muted)">'+t('local.lsEstimateNote')+'</span></div>'+
+      '<details style="margin-top:6px"><summary style="font-size:10px;color:var(--text-dim);cursor:pointer">'+t('local.lsAdvanced')+'</summary>'+
+        lsField(id, 'threads', t('local.lsThreads'), t('local.lsThreadsHint'), 'number', r.threads, df.threads)+
+        lsField(id, 'batch', t('local.lsBatch'), t('local.lsBatchHint'), 'number', r.batch, df.batch)+
+        lsField(id, 'ubatch', t('local.lsUbatch'), '', 'number', r.ubatch, df.ubatch)+
+        (emb ? lsField(id, 'pooling', t('local.lsPooling'), t('local.lsPoolingHint'), 'select', r.pooling, df.pooling || t('local.lsModelDefault'), ['mean','cls','last','none'])
+             : lsField(id, 'parallel', t('local.lsParallel'), t('local.lsParallelHint'), 'number', r.parallel, df.parallel))+
+        lsField(id, 'flash_attn', t('local.lsFlash'), t('local.lsFlashHint'), 'select', r.flash_attn, df.flash_attn || 'auto', ['auto','on','off'])+
+        (emb ? '' : lsField(id, 'cache_type_k', t('local.lsCacheK'), t('local.lsCacheHint'), 'select', r.cache_type_k, df.cache_type_k || 'f16', ['f16','bf16','q8_0','q4_0']))+
+        (emb ? '' : lsField(id, 'cache_type_v', t('local.lsCacheV'), '', 'select', r.cache_type_v, df.cache_type_v || 'f16', ['f16','bf16','q8_0','q4_0']))+
+      '</details>'+
+      '<details style="margin-top:6px"><summary style="font-size:10px;color:var(--text-dim);cursor:pointer">'+t('local.lsExpert')+'</summary>'+
+        '<div style="font-size:10px;color:var(--text-muted);margin:4px 0">'+t('local.lsExpertHint')+'</div>'+
+        '<textarea class="form-input" data-ls="args_experts" rows="2" style="margin:0;font-family:var(--mono);font-size:10px" spellcheck="false" placeholder="--mlock --no-mmap">'+esc((r.args_experts||[]).join(' '))+'</textarea>'+
+        '<div style="font-size:10px;color:var(--text-muted);margin-top:6px">'+t('local.lsCommand')+'</div>'+
+        '<pre style="font-size:10px;white-space:pre-wrap;word-break:break-all;background:var(--bg-hover);padding:6px;border-radius:4px;margin:2px 0 0">llama-server '+esc((d.ligne_de_commande||[]).map(function(a){ return /\s/.test(a) ? '"'+a+'"' : a; }).join(' '))+'</pre>'+
+      '</details>'+
+      (emb ? '' : '<div style="font-size:10px;color:var(--text-muted);margin-top:6px">'+t('local.lsGenerationNote')+'</div>')+
+      '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+
+        '<button type="button" class="settings-save-btn" onclick="LaRuche.Settings.localSettingsSave(\''+esc(id)+'\')">'+t('local.lsSave')+'</button>'+
+        '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localSettingsReset(\''+esc(id)+'\')">'+t('local.lsReset')+'</button>'+
+      '</div><div id="localSettingsMsg-'+esc(id)+'" style="font-size:11px;margin-top:4px" aria-live="polite"></div>'+
+    '</div>';
+    return html;
+  }
+  function localSettingsCollect(id){
+    var box = document.getElementById('localSettings-'+id); if(!box) return null;
+    var r = {};
+    box.querySelectorAll('[data-ls]').forEach(function(el){
+      var k = el.getAttribute('data-ls'), v = el.value.trim();
+      if(k === 'args_experts'){ r[k] = v ? v.split(/\s+/) : []; return; }
+      if(v === '') { r[k] = null; return; }
+      if(el.type === 'number'){ var n = parseInt(v, 10); r[k] = isNaN(n) ? null : n; } else r[k] = v;
+    });
+    return r;
+  }
+  async function localSettingsSave(id){
+    var t = LaRuche.i18n.t;
+    var msg = document.getElementById('localSettingsMsg-'+id);
+    var r = localSettingsCollect(id); if(!r) return;
+    var d = _localSettingsData[id] || {};
+    if(d.charge && !confirm(t('local.lsRestartConfirm'))) return;
+    try {
+      var resp = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/reglages', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({reglages: r})});
+      var res = await resp.json();
+      if(!resp.ok){ if(msg) msg.textContent = res.error || resp.status; return; }
+      if(msg) msg.textContent = res.differe ? t('local.lsSavedDeferred') : res.redemarre ? t('local.lsSavedRestarted') : t('local.lsSaved');
+      var fresh = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/reglages', {cache:'no-store'}).then(function(x){return x.json();});
+      _localSettingsData[id] = fresh;
+      var box = document.getElementById('localSettings-'+id); if(box){ box.innerHTML = renderLocalSettings(id, fresh); var m2 = document.getElementById('localSettingsMsg-'+id); if(m2) m2.textContent = msg ? msg.textContent : ''; }
+    } catch(e) { if(msg) msg.textContent = String(e); }
+  }
+  async function localSettingsReset(id){
+    var box = document.getElementById('localSettings-'+id); if(!box) return;
+    box.querySelectorAll('[data-ls]').forEach(function(el){ el.value = ''; });
+    await localSettingsSave(id);
+  }
+
+  async function localSetProjector(id, projId){
+    try {
+      var r = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/projecteur', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({projecteur: projId || null})});
+      var d = await r.json();
+      if(!r.ok){ LaRuche.Toast.show(d.error || r.status, 'err'); return; }
+      LaRuche.Toast.show(projId ? LaRuche.i18n.t('local.visionLinked') : LaRuche.i18n.t('local.visionUnlinked'), 'ok');
+      localRefresh();
+    } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
+  }
+  async function localVerifyProjector(id){
+    var t = LaRuche.i18n.t;
+    LaRuche.Toast.show(t('local.visionVerifying'), 'info', 6000);
+    try {
+      var r = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/verifier-projecteur', {method:'POST'});
+      var d = await r.json();
+      if(!r.ok){ LaRuche.Toast.show(d.error || r.status, 'err', 8000); return; }
+      if(d.verifie) LaRuche.Toast.show(t('local.visionVerified'), 'ok', 6000);
+      else LaRuche.Toast.show(t('local.visionIncompatible', {e: d.message || ''}), 'err', 10000);
+      localRefresh();
+    } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
+  }
+
+  var _localSuggestTimer = null;
+  function localSuggest(q){
+    clearTimeout(_localSuggestTimer);
+    _localSuggestTimer = setTimeout(function(){
+      fetch('/api/files/suggest?q='+encodeURIComponent(q||'/')).then(function(r){return r.json();}).then(function(d){
+        var dl = document.getElementById('localImportSuggest'); if(!dl) return;
+        dl.innerHTML = '';
+        (d.suggestions||[]).forEach(function(s){
+          if(!s.is_dir && !/\.gguf$/i.test(s.name)) return;
+          var o = document.createElement('option'); o.value = s.path + (s.is_dir ? '/' : ''); dl.appendChild(o);
+        });
+      }).catch(function(){});
+    }, 150);
+  }
+  async function localImport(){
+    var t = LaRuche.i18n.t;
+    var chemin = ((document.getElementById('localImportPath')||{}).value||'').trim();
+    var mode = (document.querySelector('input[name=localImportMode]:checked')||{}).value || 'copier';
+    var out = document.getElementById('localImportResult');
+    if(!chemin){ if(out) out.textContent = t('local.importNeedPath'); return; }
+    if(out) out.textContent = mode === 'copier' ? t('local.importCopying') : t('local.importLinking');
+    try {
+      var r = await fetch('/api/local/modeles/importer', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({chemin: chemin, copier: mode === 'copier'})});
+      var d = await r.json();
+      if(!r.ok){ if(out) out.textContent = d.error || r.status; return; }
+      LaRuche.Toast.show(t('local.importDone', {n: d.modele && d.modele.nom || ''}), 'ok');
+      localRefresh();
+    } catch(e) { if(out) out.textContent = String(e); }
+  }
+  function localRefresh(){ var el = document.getElementById('settingsContent'); if(el && document.querySelector('.settings-tab-btn.active[data-tab=local]')) loadLocalModels(el); }
+  async function localOpenFolder(){
+    try { var d = await fetch('/api/local/modeles/ouvrir-dossier', {method:'POST'}).then(function(r){return r.json();}); if(!d.ok) LaRuche.Toast.show(LaRuche.i18n.t('local.openFolderFail', {p:d.dossier||''}), 'err', 8000); } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
+  }
+  async function localDelete(id){
+    var t = LaRuche.i18n.t;
+    var m = ((_localModels||{}).modeles||[]).find(function(x){ return x.id === id; }) || {};
+    if(!confirm(m.externe ? t('local.forgetConfirm', {n:m.nom||id}) : t('local.deleteConfirm', {n:m.nom||id, s:fmtOctets(m.taille)}))) return;
+    try {
+      var r = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/supprimer', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({forcer:false})});
+      var d = await r.json();
+      if(r.status === 409 && d.error && /projector used/.test(d.error)){
+        if(confirm(t('local.deleteSharedConfirm', {e:d.error}))){
+          r = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/supprimer', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({forcer:true})});
+          d = await r.json();
+        } else return;
+      }
+      if(!r.ok){ LaRuche.Toast.show(d.error || r.status, 'err'); return; }
+      LaRuche.Toast.show(t('local.deleted'), 'ok');
+      localRefresh();
+    } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
+  }
+  async function localUseEmbeddings(id){
+    var t = LaRuche.i18n.t;
+    LaRuche.Toast.show(t('local.applyingEmbeddings'), 'info', 4000);
+    try {
+      var r = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/utiliser-embeddings', {method:'POST'});
+      var d = await r.json();
+      if(!r.ok){ LaRuche.Toast.show(d.error || r.status, 'err', 8000); return; }
+      var msg = d.reconstruction ? t('settings.embAppliedRebuild', {n:d.eligibles}) : t('settings.embAppliedSame');
+      if(d.avertissement) msg += ' '+t('settings.embAppliedWarn', {e:d.avertissement});
+      LaRuche.Toast.show(msg, d.avertissement ? 'info' : 'ok', 8000);
+      localRefresh();
+    } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
+  }
+  async function localSetRole(id, role){
+    try {
+      var r = await fetch('/api/local/modeles/'+encodeURIComponent(id)+'/role', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({role: role})});
+      if(!r.ok){ var d = await r.json(); LaRuche.Toast.show(d.error || r.status, 'err'); return; }
+      localRefresh();
+    } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
+  }
+
+  /* ── Memory embeddings (which model vectorizes the memory) ───────────
+   * Backed by /api/memory/embeddings/config. Three sources, shown as such:
+   * the saved setting, the launcher's environment, the default. Changing the
+   * model is a rebuild: the text stays, keyword search stays, the vectors are
+   * recomputed in the background (the Memory page shows the progress). */
+  var _embCfg = null;
+
+  async function loadEmbeddingsCard(host){
+    var t = LaRuche.i18n.t;
+    var data = {};
+    try { data = await fetch('/api/memory/embeddings/config').then(function(r){return r.json();}); } catch(e) {}
+    if(data.supporte === false){ host.innerHTML = ''; return; }
+    _embCfg = data;
+    var cfg = data.config || {};
+    var src = data.source === 'reglage' ? t('settings.embSourceSetting')
+            : data.source === 'environnement' ? t('settings.embSourceEnv')
+            : t('settings.embSourceDefault');
+    var mode = cfg.mode === 'auto' ? 'ollama' : (cfg.mode || 'ollama');
+    var esc = LaRuche.Utils.esc;
+    var moteur = {};
+    try { moteur = await fetch('/api/local/moteur').then(function(r){return r.json();}); } catch(e) {}
+    _embMoteur = moteur;
+    host.innerHTML =
+      '<div class="settings-card" style="margin-bottom:14px">'+
+        '<div class="settings-card-title">'+t('settings.embTitle')+'</div>'+
+        '<div class="settings-card-desc">'+t('settings.embDesc')+'</div>'+
+        '<div class="settings-row"><span class="settings-label">'+t('settings.embCurrent')+'</span>'+
+          '<span class="settings-value" id="embCurrent">'+(cfg.mode === 'aucun' ? t('settings.embNone') : esc((cfg.model||'')+' @ '+(cfg.url||'')))+'</span></div>'+
+        '<div class="settings-row"><span class="settings-label">'+t('settings.embSource')+'</span><span class="settings-value">'+esc(src)+'</span></div>'+
+        '<div class="settings-row"><span class="settings-label">'+t('settings.embState')+'</span><span class="settings-value" id="embStateLine">…</span></div>'+
+        '<div style="margin-top:10px;display:grid;grid-template-columns:1fr;gap:6px">'+
+          '<label style="font-size:11px;color:var(--text-dim)">'+t('settings.embMode')+
+            '<select class="form-select" id="embMode" onchange="LaRuche.Settings.embModeChanged()" style="margin-top:3px">'+
+              '<option value="laruche_local"'+(moteur.binaire && moteur.binaire.present ? '' : ' disabled')+'>'+t('settings.embModeLocal')+(moteur.binaire && moteur.binaire.present ? '' : ' · '+t('settings.embLocalMissing'))+'</option>'+
+              '<option value="ollama">Ollama</option>'+
+              '<option value="openai">'+t('settings.embModeOpenai')+'</option>'+
+              '<option value="aucun">'+t('settings.embModeNone')+'</option>'+
+            '</select></label>'+
+          '<label style="font-size:11px;color:var(--text-dim)" id="embUrlWrap">URL'+
+            '<input class="form-input" id="embUrl" value="'+esc(cfg.url||'')+'" placeholder="http://127.0.0.1:11434" style="margin-top:3px" spellcheck="false"></label>'+
+          '<label style="font-size:11px;color:var(--text-dim)" id="embGgufWrap">'+t('settings.embGguf')+
+            '<input class="form-input" id="embGguf" value="'+esc(cfg.mode === 'laruche_local' ? (cfg.model||'') : '')+'" placeholder="/…/models/nomic-embed-text-v1.5.Q8_0.gguf" style="margin-top:3px" spellcheck="false">'+
+            '<div style="font-size:10px;color:var(--text-muted);margin-top:2px">'+t('settings.embGgufHint')+'</div></label>'+
+          '<label style="font-size:11px;color:var(--text-dim)" id="embModelWrap">'+t('settings.embModel')+
+            '<div style="display:flex;gap:6px;margin-top:3px"><input class="form-input" id="embModel" list="embModelList" value="'+esc(cfg.model||'')+'" placeholder="nomic-embed-text" style="flex:1;margin-bottom:0" spellcheck="false">'+
+            '<button type="button" class="mem2-tbtn" id="embListBtn" onclick="LaRuche.Settings.embListModels()" title="'+t('settings.embListTitle')+'">'+t('settings.embList')+'</button></div>'+
+            '<datalist id="embModelList"></datalist></label>'+
+        '</div>'+
+        '<div class="provider-runtime-note" style="margin-top:10px">'+t('settings.embRebuildNote')+'</div>'+
+        renderLocalEngineBlock(moteur)+
+        '<div id="embTestResult" style="margin-top:8px;font-size:11px;line-height:1.45;color:var(--text-dim)" aria-live="polite"></div>'+
+        '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'+
+          '<button type="button" class="form-btn" onclick="LaRuche.Settings.embTest()" id="embTestBtn" style="background:var(--bg-hover);color:var(--text);border:1px solid var(--border)">'+t('settings.embTest')+'</button>'+
+          '<button type="button" class="settings-save-btn" onclick="LaRuche.Settings.embApply()" id="embApplyBtn">'+t('settings.embApply')+'</button>'+
+          (data.source === 'reglage' ? '<button type="button" class="form-btn" onclick="LaRuche.Settings.embReset()" style="background:none;color:var(--text-dim);border:1px solid var(--border)">'+t('settings.embReset')+'</button>' : '')+
+        '</div>'+
+      '</div>';
+    var sel = document.getElementById('embMode'); if(sel) sel.value = mode;
+    embModeChanged();
+    embRefreshState();
+  }
+
+  var _embMoteur = null;
+
+  // The shipped engine: which llama-server, from where, which version against
+  // the pinned one, which devices, and the embeddings engine's phase.
+  function renderLocalEngineBlock(m){
+    var t = LaRuche.i18n.t, esc = LaRuche.Utils.esc;
+    var b = (m && m.binaire) || {};
+    var html = '<div class="settings-local-engine" id="localEngineBlock" style="margin-top:10px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-btn);font-size:11px;line-height:1.5">'+
+      '<div style="font-weight:600;color:var(--text);margin-bottom:3px">'+t('settings.localEngineTitle')+'</div>';
+    if(!b.present){
+      html += '<div style="color:var(--text-dim)">'+t('settings.localEngineMissing')+'</div>';
+      if(b.candidats && b.candidats.length){
+        html += '<div style="color:var(--text-muted);font-family:var(--mono);font-size:10px;margin-top:3px">'+t('settings.localEngineLookedIn')+'<br>'+
+          b.candidats.map(function(c){ return esc(c.chemin); }).join('<br>')+'</div>';
+      }
+      html += '<div style="margin-top:6px"><button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localEngineRedetect()">'+t('settings.localEngineRedetect')+'</button></div>';
+    } else {
+      var prov = {environnement:t('settings.localProvEnv'), distribution:t('settings.localProvDist'), foyer:t('settings.localProvHome'), chemin:t('settings.localProvPath')}[b.provenance] || b.provenance;
+      var pinned = b.version_epinglee ? ' · '+t('settings.localPinned', {v:b.version_epinglee}) : '';
+      html += '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineBinary')+'</span><span class="settings-value" style="font-size:10px;word-break:break-all">'+esc(b.chemin)+'</span></div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineSource')+'</span><span class="settings-value">'+esc(prov)+'</span></div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineVersion')+'</span><span class="settings-value" style="font-size:10px">'+esc(b.version||'?')+esc(pinned)+'</span></div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineDevices')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc((b.peripheriques||[]).join(' · ')||'—')+(b.acceleration ? '' : ' · '+t('settings.localCpuOnly'))+'</span></div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineEmbState')+'</span><span class="settings-value" id="localEngineEmbState">'+esc(localPhaseLabel(m.embeddings))+'</span></div>'+
+        '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">'+
+          '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localEngineAction(\'embeddings\',\'demarrer\')">'+t('settings.localEngineStart')+'</button>'+
+          '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localEngineAction(\'embeddings\',\'arreter\')">'+t('settings.localEngineStop')+'</button>'+
+          '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localEngineJournal(\'embeddings\')">'+t('settings.localEngineLog')+'</button>'+
+        '</div><pre id="localEngineJournal" hidden style="margin:6px 0 0;max-height:200px;overflow:auto;font-size:10px;background:var(--bg-hover);padding:6px;border-radius:4px;white-space:pre-wrap"></pre>';
+    }
+    return html+'</div>';
+  }
+  function localPhaseLabel(e){
+    var t = LaRuche.i18n.t;
+    if(!e) return '—';
+    var lbl = {arrete:t('local.phaseStopped'), demarrage:t('local.phaseStarting'), chargement:t('local.phaseLoading'), pret:t('local.phaseReady'), arret:t('local.phaseStopping'), erreur:t('local.phaseError'), crash:t('local.phaseCrash')}[e.phase] || e.phase;
+    if(e.phase === 'pret' && e.port) lbl += ' · 127.0.0.1:'+e.port;
+    if(e.phase === 'erreur' && e.message) lbl += ' · '+e.message;
+    if(e.phase === 'crash' && e.message) lbl += ' · '+e.message;
+    return lbl;
+  }
+  function localEngineEvent(pl){
+    if(!pl || pl.role !== 'embeddings') return;
+    var el = document.getElementById('localEngineEmbState'); if(el) el.textContent = localPhaseLabel(pl);
+  }
+  async function localEngineAction(role, action){
+    var t = LaRuche.i18n.t;
+    try {
+      var r = await fetch('/api/local/moteur/'+role+'/'+action, {method:'POST'});
+      var d = await r.json();
+      if(!r.ok || d.ok === false) LaRuche.Toast.show(d.error || (t('local.phaseError')), 'err', 8000);
+      else LaRuche.Toast.show(action === 'demarrer' ? t('settings.localEngineStarted') : t('settings.localEngineStopped'), 'ok');
+      var el = document.getElementById('localEngineEmbState'); if(el && d.etat) el.textContent = localPhaseLabel(d.etat);
+    } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
+  }
+  async function localEngineJournal(role){
+    var pre = document.getElementById('localEngineJournal'); if(!pre) return;
+    if(!pre.hidden){ pre.hidden = true; return; }
+    try {
+      var d = await fetch('/api/local/moteur/'+role+'/journal').then(function(r){return r.json();});
+      pre.textContent = (d.lignes||[]).join('\n') || '—';
+      pre.hidden = false; pre.scrollTop = pre.scrollHeight;
+    } catch(e) { pre.textContent = String(e); pre.hidden = false; }
+  }
+  async function localEngineRedetect(){
+    try { await fetch('/api/local/moteur/redetecter', {method:'POST'}); } catch(e) {}
+    var host = document.getElementById('embeddingsCard'); if(host) loadEmbeddingsCard(host);
+  }
+
+  function embRefreshState(){
+    fetch('/api/memory/embeddings').then(function(r){return r.json();}).then(function(d){
+      var el = document.getElementById('embStateLine'); if(!el) return;
+      var t = LaRuche.i18n.t;
+      if(d.supporte === false){ el.textContent = '—'; return; }
+      var couv = t('memory.embedCoverage', {n:d.vectorises||0, total:d.eligibles||0, pct:d.couverture_pct||0});
+      var moteur = d.moteur === 'pret' ? t('memory.embedDetailReady') : d.moteur === 'indisponible' ? t('memory.embedDetailDown') : t('memory.embedDetailUnknown');
+      var phase = d.phase === 'en_cours' ? ' · '+t('memory.embedWorking') : d.phase === 'indisponible' ? ' · '+t('settings.embRetrying') : '';
+      el.textContent = couv+' · '+t('settings.embService')+' '+moteur+phase;
+    }).catch(function(){});
+  }
+
+  function embModeChanged(){
+    var sel = document.getElementById('embMode'); if(!sel) return;
+    var aucun = sel.value === 'aucun', local = sel.value === 'laruche_local';
+    var u = document.getElementById('embUrlWrap'), m = document.getElementById('embModelWrap'), g = document.getElementById('embGgufWrap');
+    if(u) u.style.display = (aucun || local) ? 'none' : '';
+    if(m) m.style.display = (aucun || local) ? 'none' : '';
+    if(g) g.style.display = local ? '' : 'none';
+    var lb = document.getElementById('embListBtn'); if(lb) lb.style.display = sel.value === 'ollama' ? '' : 'none';
+    var url = document.getElementById('embUrl');
+    if(url && !url.value.trim()) url.placeholder = sel.value === 'ollama' ? 'http://127.0.0.1:11434' : 'http://127.0.0.1:8002';
+  }
+
+  function embCorps(){
+    var mode = (document.getElementById('embMode')||{}).value || 'ollama';
+    return { mode: mode,
+             url: ((document.getElementById('embUrl')||{}).value || '').trim(),
+             model: mode === 'laruche_local' ? ((document.getElementById('embGguf')||{}).value || '').trim()
+                                             : ((document.getElementById('embModel')||{}).value || '').trim() };
+  }
+
+  async function embListModels(){
+    var t = LaRuche.i18n.t;
+    var corps = embCorps();
+    var out = document.getElementById('embTestResult');
+    try {
+      var d = await fetch('/api/memory/embeddings/modeles', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({url: corps.url})}).then(function(r){return r.json();});
+      var dl = document.getElementById('embModelList');
+      if(dl){ dl.innerHTML = ''; (d.models||[]).forEach(function(m){ var o = document.createElement('option'); o.value = m.name; dl.appendChild(o); }); }
+      if(out){
+        if(!d.ok) out.textContent = t('settings.embListError', {e: d.error||''});
+        else {
+          var probables = (d.models||[]).filter(function(m){ return m.embed_probable; }).map(function(m){ return m.name; });
+          out.textContent = probables.length ? t('settings.embListFound', {n:(d.models||[]).length, list: probables.join(', ')}) : t('settings.embListNone', {n:(d.models||[]).length});
+        }
+      }
+    } catch(e) { if(out) out.textContent = String(e); }
+  }
+
+  async function embTest(){
+    var t = LaRuche.i18n.t;
+    var out = document.getElementById('embTestResult');
+    var btn = document.getElementById('embTestBtn'); if(btn) btn.disabled = true;
+    if(out) out.textContent = t('settings.embTesting');
+    try {
+      var r = await fetch('/api/memory/embeddings/config/tester', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(embCorps())});
+      var d = await r.json();
+      if(!r.ok){ if(out) out.textContent = d.error || r.status; return; }
+      if(d.aucun){ if(out) out.textContent = t('settings.embTestNone'); return; }
+      if(!d.ok){ if(out) out.textContent = t('settings.embTestFail', {e: d.error||''}); return; }
+      var cal = d.calibration ? ' · '+t('settings.embTestCalib', {b: d.calibration.bruit.toFixed(2), p: d.calibration.paraphrase.toFixed(2)}) : '';
+      if(out) out.textContent = t('settings.embTestOk', {dims: d.dims, ms: d.latence_ms, fmt: d.format || '?'}) + cal;
+    } catch(e) { if(out) out.textContent = String(e); }
+    finally { if(btn) btn.disabled = false; }
+  }
+
+  async function embApply(){
+    var t = LaRuche.i18n.t;
+    var out = document.getElementById('embTestResult');
+    var btn = document.getElementById('embApplyBtn'); if(btn) btn.disabled = true;
+    if(out) out.textContent = t('settings.embApplying');
+    try {
+      var r = await fetch('/api/memory/embeddings/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(embCorps())});
+      var d = await r.json();
+      if(!r.ok){ if(out) out.textContent = d.error || r.status; LaRuche.Toast.show(d.error || r.status, 'err'); return; }
+      var msg = d.reconstruction ? t('settings.embAppliedRebuild', {n: d.eligibles}) : t('settings.embAppliedSame');
+      if(d.avertissement) msg += ' ' + t('settings.embAppliedWarn', {e: d.avertissement});
+      LaRuche.Toast.show(msg, d.avertissement ? 'info' : 'ok', 7000);
+      var host = document.getElementById('embeddingsCard'); if(host) loadEmbeddingsCard(host);
+    } catch(e) { if(out) out.textContent = String(e); }
+    finally { if(btn) btn.disabled = false; }
+  }
+
+  async function embReset(){
+    var t = LaRuche.i18n.t;
+    try {
+      var r = await fetch('/api/memory/embeddings/config', {method:'DELETE'});
+      var d = await r.json();
+      if(!r.ok){ LaRuche.Toast.show(d.error || r.status, 'err'); return; }
+      LaRuche.Toast.show(t('settings.embResetDone'), 'ok');
+      var host = document.getElementById('embeddingsCard'); if(host) loadEmbeddingsCard(host);
+    } catch(e) { LaRuche.Toast.show(String(e), 'err'); }
   }
 
   // ── ChatGPT Codex (OAuth subscription) ──────────────────────────
@@ -5912,7 +6606,7 @@ var st = document.getElementById('kanban-statut')?document.getElementById('kanba
   }
 
   return { init:init, loadAdmin:loadAdmin, adminDeleteUser:adminDeleteUser, adminSetRole:adminSetRole, adminSetPassword:adminSetPassword, saveChatCfg:saveChatCfg, ouvrirSection:ouvrirSection, deepLink:deepLink, loadProfile:loadProfile, profileSaveName:profileSaveName, profileRemoveAvatar:profileRemoveAvatar, profileSavePassword:profileSavePassword, profileSaveFiche:profileSaveFiche, totpStart:totpStart, totpEnable:totpEnable, totpDisable:totpDisable, openBlueprintForm:openBlueprintForm, instanciateBlueprint:instanciateBlueprint, openNewBlueprintForm:openNewBlueprintForm, saveNewBlueprint:saveNewBlueprint, addBlueprintSlotRow:addBlueprintSlotRow, deleteBlueprint:deleteBlueprint, enter:enter, leave:leave, createCron:createCron, deleteCronTask:deleteCronTask, createWatcher:createWatcher, editWatcher:editWatcher, saveWatcherEdit:saveWatcherEdit, updateWatcherEditModelSelect:updateWatcherEditModelSelect, toggleWatcherCard:toggleWatcherCard, toggleWatcherActive:toggleWatcherActive, basculerEtat:basculerEtat, testerVigie:testerVigie, updateWatcherCardModelSelect:updateWatcherCardModelSelect, rechargerWatchers:rechargerWatchers, refreshTab:refreshTab, dock:dock, dockCustom:dockCustom, fermerDockSi:fermerDockSi, fermerDock:fermerDock,
-    loadGeneral:loadGeneral, loadCron:loadCron, loadWatchers:loadWatchers, loadKanban:loadKanban, loadBlueprints:loadBlueprints, loadCronTimeline:loadCronTimeline, saveChannels:saveChannels, setChannelModel:setChannelModel, saveContextCfg:saveContextCfg, saveRuntimeCfg:saveRuntimeCfg, saveReineCfg:saveReineCfg, reineToggleUnlim:reineToggleUnlim, renderReineProposals:renderReineProposals, reineApprove:reineApprove, reineReject:reineReject, reineApplySafe:reineApplySafe, toggleCurateur:toggleCurateur, toggleDynamicTools:toggleDynamicTools, toggleHalo:toggleHalo, saveEpisodesCfg:saveEpisodesCfg, clearEpisodes:clearEpisodes, saveVoiceCfg:saveVoiceCfg, addKnowledge:addKnowledge, exportOkf:exportOkf, importOkf:importOkf, deleteKnowledge:deleteKnowledge, editKnowledge:editKnowledge, saveKnowledgeEdit:saveKnowledgeEdit, startChannel:startChannel, stopChannel:stopChannel, showProfileForm:showProfileForm, editProfile:editProfile, deleteProfile:deleteProfile, testProfile:testProfile, saveProfile:saveProfile, onProfileProviderChange:onProfileProviderChange, startCodexLogin:startCodexLogin, logoutCodex:logoutCodex, toggleTool:toggleTool, toggleAllTools:toggleAllTools, loadSkills:loadSkills, toggleSkill:toggleSkill, deleteSkill:deleteSkill, newSkill:newSkill, viewSkill:viewSkill, saveSkill:saveSkill, applySkillTools:applySkillTools, toggleSkillTool:toggleSkillTool, filterSkillTools:filterSkillTools, clearSkillTools:clearSkillTools, newForgedTool:newForgedTool, viewForgedTool:viewForgedTool, saveForgedTool:saveForgedTool, deleteForgedTool:deleteForgedTool, createKanbanTask:createKanbanTask, setKanbanDefaultChannel:setKanbanDefaultChannel, setKanbanInterval:setKanbanInterval, loadSecrets: loadSecrets, secretSet: secretSet, secretDelete: secretDelete, reineDataset: reineDataset, secretUpdate: secretUpdate, secretPick: secretPick, secretPickCreate: secretPickCreate, loadMcp: loadMcp, loadMcpServers: loadMcpServers, loadMcpPorte: loadMcpPorte, saveMcpPorte: saveMcpPorte, mcpUnban: mcpUnban, gotoMcpCapabilities: gotoMcpCapabilities, deleteMcpServer: deleteMcpServer, updateKanbanModelSelect: updateKanbanModelSelect, updateKanbanEditModelSelect: updateKanbanEditModelSelect, updateWatcherModelSelect: updateWatcherModelSelect, editCronTask:editCronTask, lancerCronTask:lancerCronTask, visionReessayer:visionReessayer, saveCronTask:saveCronTask, majModelesEdition:majModelesEdition, deleteKanbanTask:deleteKanbanTask, editKanbanTask:editKanbanTask, saveKanbanEdit:saveKanbanEdit, toggleKanbanResult:toggleKanbanResult, setKanbanView:setKanbanView, lancerKanbanTask:lancerKanbanTask, adminPickAvatar:adminPickAvatar, loadKanbanTodo:loadKanbanTodo, saveKanbanTodo:saveKanbanTodo, kanbanTodoMaintenant:kanbanTodoMaintenant, addCredential:addCredential, deleteCredential:deleteCredential, updateCronModelSelect:updateCronModelSelect, updateCronEditModelSelect:updateCronEditModelSelect, toggleVisibility:toggleVisibility, openAccess:openAccess, tlZoom:tlZoom, tlRecenter:tlRecenter, tlDetail:tlDetail, tlAll:tlAll, tlReload:tlReload, tlRun:tlRun, tlEdit:tlEdit, tlSaveEdit:tlSaveEdit, tlToggle:tlToggle };
+    loadGeneral:loadGeneral, loadCron:loadCron, loadWatchers:loadWatchers, loadKanban:loadKanban, loadBlueprints:loadBlueprints, loadCronTimeline:loadCronTimeline, saveChannels:saveChannels, setChannelModel:setChannelModel, saveContextCfg:saveContextCfg, saveRuntimeCfg:saveRuntimeCfg, saveReineCfg:saveReineCfg, reineToggleUnlim:reineToggleUnlim, renderReineProposals:renderReineProposals, reineApprove:reineApprove, reineReject:reineReject, reineApplySafe:reineApplySafe, toggleCurateur:toggleCurateur, toggleDynamicTools:toggleDynamicTools, toggleHalo:toggleHalo, saveEpisodesCfg:saveEpisodesCfg, clearEpisodes:clearEpisodes, saveVoiceCfg:saveVoiceCfg, addKnowledge:addKnowledge, exportOkf:exportOkf, importOkf:importOkf, deleteKnowledge:deleteKnowledge, editKnowledge:editKnowledge, saveKnowledgeEdit:saveKnowledgeEdit, startChannel:startChannel, stopChannel:stopChannel, showProfileForm:showProfileForm, embModeChanged:embModeChanged, embRefreshState:embRefreshState, loadLocalModels:loadLocalModels, localRefresh:localRefresh, localImport:localImport, localSuggest:localSuggest, localOpenFolder:localOpenFolder, localDelete:localDelete, localUseEmbeddings:localUseEmbeddings, localSetRole:localSetRole, localDlCatalog:localDlCatalog, localDlUrl:localDlUrl, localDlAction:localDlAction, localDlEvent:localDlEvent, localRedownload:localRedownload, localSettingsToggle:localSettingsToggle, localSettingsSave:localSettingsSave, localSettingsReset:localSettingsReset, localSetProjector:localSetProjector, localVerifyProjector:localVerifyProjector, localEngineEvent:localEngineEvent, localEngineAction:localEngineAction, localEngineJournal:localEngineJournal, localEngineRedetect:localEngineRedetect, embListModels:embListModels, embTest:embTest, embApply:embApply, embReset:embReset, editProfile:editProfile, deleteProfile:deleteProfile, testProfile:testProfile, saveProfile:saveProfile, onProfileProviderChange:onProfileProviderChange, startCodexLogin:startCodexLogin, logoutCodex:logoutCodex, toggleTool:toggleTool, toggleAllTools:toggleAllTools, loadSkills:loadSkills, toggleSkill:toggleSkill, deleteSkill:deleteSkill, newSkill:newSkill, viewSkill:viewSkill, saveSkill:saveSkill, applySkillTools:applySkillTools, toggleSkillTool:toggleSkillTool, filterSkillTools:filterSkillTools, clearSkillTools:clearSkillTools, newForgedTool:newForgedTool, viewForgedTool:viewForgedTool, saveForgedTool:saveForgedTool, deleteForgedTool:deleteForgedTool, createKanbanTask:createKanbanTask, setKanbanDefaultChannel:setKanbanDefaultChannel, setKanbanInterval:setKanbanInterval, loadSecrets: loadSecrets, secretSet: secretSet, secretDelete: secretDelete, reineDataset: reineDataset, secretUpdate: secretUpdate, secretPick: secretPick, secretPickCreate: secretPickCreate, loadMcp: loadMcp, loadMcpServers: loadMcpServers, loadMcpPorte: loadMcpPorte, saveMcpPorte: saveMcpPorte, mcpUnban: mcpUnban, gotoMcpCapabilities: gotoMcpCapabilities, deleteMcpServer: deleteMcpServer, updateKanbanModelSelect: updateKanbanModelSelect, updateKanbanEditModelSelect: updateKanbanEditModelSelect, updateWatcherModelSelect: updateWatcherModelSelect, editCronTask:editCronTask, lancerCronTask:lancerCronTask, visionReessayer:visionReessayer, saveCronTask:saveCronTask, majModelesEdition:majModelesEdition, deleteKanbanTask:deleteKanbanTask, editKanbanTask:editKanbanTask, saveKanbanEdit:saveKanbanEdit, toggleKanbanResult:toggleKanbanResult, setKanbanView:setKanbanView, lancerKanbanTask:lancerKanbanTask, adminPickAvatar:adminPickAvatar, loadKanbanTodo:loadKanbanTodo, saveKanbanTodo:saveKanbanTodo, kanbanTodoMaintenant:kanbanTodoMaintenant, addCredential:addCredential, deleteCredential:deleteCredential, updateCronModelSelect:updateCronModelSelect, updateCronEditModelSelect:updateCronEditModelSelect, toggleVisibility:toggleVisibility, openAccess:openAccess, tlZoom:tlZoom, tlRecenter:tlRecenter, tlDetail:tlDetail, tlAll:tlAll, tlReload:tlReload, tlRun:tlRun, tlEdit:tlEdit, tlSaveEdit:tlSaveEdit, tlToggle:tlToggle };
 })();
 
 /* ── CronBuilder: reusable "human-friendly" component (missions + cron) ── */

@@ -41,6 +41,14 @@ LaRuche.Accueil = (function(){
     var bouton = (!s.done && s.section)
       ? '<button class="tl-btn acc-go" data-section="'+esc(s.section)+'">'+esc(LaRuche.i18n.t('accueil.open'))+'</button>'
       : '';
+    // The one-click fix: the light embedding model on the built-in engine.
+    // Two buttons, said plainly: activate now (with the download size), or an
+    // external engine (the settings). "Later" is the modal's own button.
+    if(!s.done && s.action && s.action.kind === 'activer_embeddings_local'){
+      var lbl = s.action.deja_present ? LaRuche.i18n.t('accueil.embedActivateNow') : LaRuche.i18n.t('accueil.embedActivateDl', {mo: s.action.taille_mio});
+      bouton = '<span class="acc-actions"><button class="tl-btn tl-btn--active acc-embed-local">'+esc(lbl)+'</button> '+
+               '<button class="tl-btn acc-go" data-section="providers">'+esc(LaRuche.i18n.t('accueil.embedExternal'))+'</button></span>';
+    }
     return '<li class="acc-etape'+(s.done?' acc-etape--ok':'')+'">'+
       _puce(s)+
       '<div class="acc-etape-txt">'+
@@ -91,6 +99,19 @@ LaRuche.Accueil = (function(){
     document.addEventListener('keydown', _echap);
     document.getElementById('accPlusTard').onclick = sortir;
 
+    ov.querySelectorAll('.acc-embed-local').forEach(function(b){
+      b.onclick = async function(){
+        b.disabled = true;
+        try {
+          var r = await fetch('/api/local/activer-embeddings-recommande', {method:'POST'});
+          var d = await r.json();
+          if(!r.ok){ LaRuche.Toast.show(d.error || r.status, 'err', 8000); b.disabled = false; return; }
+          LaRuche.Toast.show(d.telechargement ? LaRuche.i18n.t('accueil.embedDownloading', {mo: d.taille_mio}) : LaRuche.i18n.t('accueil.embedActivated'), 'ok', 9000);
+          _marquerVu(); _fermer();
+          if(d.telechargement) LaRuche.Settings.ouvrirSection('local');
+        } catch(e) { LaRuche.Toast.show(String(e), 'err'); b.disabled = false; }
+      };
+    });
     ov.querySelectorAll('.acc-go').forEach(function(b){
       b.onclick = function(){
         // Jumping to the fix means the welcome has served its purpose.
@@ -147,6 +168,11 @@ LaRuche.i18n.add({
   'accueil.extras':     { fr:'· {done}/{total} options actives', en:'· {done}/{total} extras enabled' },
   'accueil.optional':   { fr:'facultatif', en:'optional' },
   'accueil.open':       { fr:'Régler', en:'Set up' },
+  'accueil.embedActivateNow': { fr:'Activer maintenant', en:'Activate now' },
+  'accueil.embedActivateDl':  { fr:'Activer maintenant ({mo} Mo à télécharger)', en:'Activate now (download {mo} MB)' },
+  'accueil.embedExternal':    { fr:'Utiliser un moteur externe', en:'Use an external engine' },
+  'accueil.embedDownloading': { fr:"Téléchargement du modèle d'embeddings ({mo} Mo). Il sera activé automatiquement une fois vérifié ; suivi dans Paramètres → Modèles locaux.", en:'Downloading the embedding model ({mo} MB). It will be activated automatically once verified; follow it in Settings → Local models.' },
+  'accueil.embedActivated':   { fr:'Mémoire sémantique activée sur le moteur intégré. Les souvenirs existants sont vectorisés en arrière-plan.', en:'Semantic memory activated on the built-in engine. Existing memories are being vectorized in the background.' },
   'accueil.later':      { fr:'Plus tard', en:'Later' },
   'accueil.askAgent':   { fr:"Demander à l'agent", en:'Ask the agent' },
   'accueil.dontShow':   { fr:'Ne plus afficher au démarrage', en:'Don’t show this at startup' },

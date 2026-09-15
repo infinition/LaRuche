@@ -753,6 +753,10 @@ LaRuche.Router.register('memory', LaRuche.Memory);
 LaRuche.Router.register('missions', LaRuche.Missions);
 LaRuche.Router.register('settings', LaRuche.Settings);
 LaRuche.Router.register('login', LaRuche.Auth);
+// The console module owns the event-bus poll (/api/events) that feeds the
+// event toasts and the live memory/engine states. It was never registered,
+// so its init never ran and nothing on the page ever heard an event.
+LaRuche.Router.register('console', LaRuche.Console);
 
 /* ── Swarm Animation ── */
 (function(){

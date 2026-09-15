@@ -2571,6 +2571,210 @@
     "en": "Write impossible",
     "fr": "Écriture impossible"
   },
+  "memory.embedDetailsTitle": {
+    "en": "Embeddings: technical details",
+    "fr": "Embeddings : détails techniques"
+  },
+  "memory.embedBarLabel": {
+    "en": "Memory vectorization progress",
+    "fr": "Progression de la vectorisation de la mémoire"
+  },
+  "memory.embedCoverage": {
+    "en": "{n} / {total} memories vectorized · {pct} %",
+    "fr": "{n} / {total} souvenirs vectorisés · {pct} %"
+  },
+  "memory.embedKeywordOnly": {
+    "en": "Keyword search only",
+    "fr": "Recherche par mots uniquement"
+  },
+  "memory.embedNoModel": {
+    "en": "No embedding model is configured. Memories are stored and searchable by keyword.",
+    "fr": "Aucun modèle d'embeddings n'est configuré. Les souvenirs sont enregistrés et cherchables par mots."
+  },
+  "memory.embedNothing": {
+    "en": "No memory to vectorize yet",
+    "fr": "Aucun souvenir à vectoriser pour l'instant"
+  },
+  "memory.embedWorking": {
+    "en": "Vectorizing",
+    "fr": "Vectorisation en cours"
+  },
+  "memory.embedRemaining": {
+    "en": "About {d} left (estimate from the measured rate)",
+    "fr": "Environ {d} restantes (estimation d'après le débit mesuré)"
+  },
+  "memory.embedMeasuring": {
+    "en": "Measuring the rate…",
+    "fr": "Mesure du débit…"
+  },
+  "memory.embedUnavailable": {
+    "en": "Embeddings unavailable: memories are still saved and keyword search still works.",
+    "fr": "Embeddings indisponibles : les souvenirs restent enregistrés et la recherche par mots reste disponible."
+  },
+  "memory.embedRetryIn": {
+    "en": "automatic retry in {d}",
+    "fr": "nouvelle tentative automatique dans {d}"
+  },
+  "memory.embedRetryNow": {
+    "en": "retrying now…",
+    "fr": "nouvelle tentative en cours…"
+  },
+  "memory.embedRetry": {
+    "en": "Retry",
+    "fr": "Réessayer"
+  },
+  "memory.embedRefused": {
+    "en": "{n} refused by the model",
+    "fr": "{n} refusés par le modèle"
+  },
+  "memory.embedStopped": {
+    "en": "Vectorization stopped",
+    "fr": "Vectorisation arrêtée"
+  },
+  "memory.embedSemanticOn": {
+    "en": "Search by meaning available",
+    "fr": "Recherche par sens disponible"
+  },
+  "memory.embedEngineDown": {
+    "en": "Embedding service not responding: new questions are matched by keyword only.",
+    "fr": "Service d'embeddings sans réponse : les nouvelles questions sont cherchées par mots uniquement."
+  },
+  "memory.embedEngineUnknown": {
+    "en": "Embedding service not checked yet",
+    "fr": "Service d'embeddings pas encore vérifié"
+  },
+  "memory.embedSecs": {
+    "en": "{n} s",
+    "fr": "{n} s"
+  },
+  "memory.embedMins": {
+    "en": "{n} min",
+    "fr": "{n} min"
+  },
+  "memory.embedHours": {
+    "en": "{n} h",
+    "fr": "{n} h"
+  },
+  "memory.embedResumed": {
+    "en": "Embedding service responding: vectorization resumes.",
+    "fr": "Service d'embeddings joignable : la vectorisation reprend."
+  },
+  "memory.embedStillDown": {
+    "en": "Embedding service still not responding. Retries continue automatically.",
+    "fr": "Service d'embeddings toujours sans réponse. Les tentatives continuent automatiquement."
+  },
+  "memory.embedDetailModel": {
+    "en": "Model",
+    "fr": "Modèle"
+  },
+  "memory.embedDetailEngine": {
+    "en": "Service",
+    "fr": "Service"
+  },
+  "memory.embedDetailReady": {
+    "en": "responding",
+    "fr": "joignable"
+  },
+  "memory.embedDetailDown": {
+    "en": "not responding",
+    "fr": "sans réponse"
+  },
+  "memory.embedDetailUnknown": {
+    "en": "not checked",
+    "fr": "non vérifié"
+  },
+  "memory.embedDetailError": {
+    "en": "Last error",
+    "fr": "Dernière erreur"
+  },
+  "memory.embedDetailChecked": {
+    "en": "Last contact",
+    "fr": "Dernier contact"
+  },
+  "memory.embedDetailPending": {
+    "en": "Pending",
+    "fr": "En attente"
+  },
+  "memory.embedDetailRefusedCount": {
+    "en": "Refused",
+    "fr": "Refusés"
+  },
+  "memory.embedDetailProjections": {
+    "en": "System projections (not counted)",
+    "fr": "Projections système (hors couverture)"
+  },
+  "memory.embedDetailRate": {
+    "en": "Measured rate",
+    "fr": "Débit mesuré"
+  },
+  "memory.embedDetailFailures": {
+    "en": "Consecutive failures",
+    "fr": "Échecs consécutifs"
+  },
+  "memory.embedDetailIdentity": {
+    "en": "Vector space",
+    "fr": "Espace vectoriel"
+  },
+  "memory.embedDetailRefusedList": {
+    "en": "Items refused by the model",
+    "fr": "Souvenirs refusés par le modèle"
+  },
+  "memory.modeGroup": {
+    "en": "Search mode",
+    "fr": "Mode de recherche"
+  },
+  "memory.modeSemantic": {
+    "en": "By meaning",
+    "fr": "Par sens"
+  },
+  "memory.modeExact": {
+    "en": "Exact words",
+    "fr": "Mots exacts"
+  },
+  "memory.modeHintSemantic": {
+    "en": "Finds memories worded differently from your query. Includes skills and tools.",
+    "fr": "Retrouve les souvenirs formulés autrement que votre requête. Inclut skills et outils."
+  },
+  "memory.modeHintSemanticUnavailable": {
+    "en": "By meaning needs the embedding service, which is not responding: results will be keyword matches only.",
+    "fr": "« Par sens » a besoin du service d'embeddings, qui ne répond pas : les résultats seront des correspondances de mots uniquement."
+  },
+  "memory.modeHintExact": {
+    "en": "Matches the exact text. Switch to « By meaning » to search by idea.",
+    "fr": "Cherche le texte exact. Passez à « Par sens » pour chercher par idée."
+  },
+  "memory.modeHintNoModel": {
+    "en": "Exact words only: no embedding model is configured (Settings → Models).",
+    "fr": "Mots exacts uniquement : aucun modèle d'embeddings n'est configuré (Paramètres → Modèles)."
+  },
+  "memory.modeHintEngineDown": {
+    "en": "Exact words: the embedding service is not responding, search by meaning is off for now.",
+    "fr": "Mots exacts : le service d'embeddings ne répond pas, la recherche par sens est indisponible pour l'instant."
+  },
+  "memory.embedLocalStarting": {
+    "en": "Starting the local engine…",
+    "fr": "Démarrage du moteur local…"
+  },
+  "memory.embedLocalLoading": {
+    "en": "Loading the embedding model…",
+    "fr": "Chargement du modèle d'embeddings…"
+  },
+  "memory.embedLocalCrash": {
+    "en": "The local engine stopped unexpectedly; restarting.",
+    "fr": "Le moteur local s'est arrêté de façon inattendue ; redémarrage."
+  },
+  "memory.embedLocalError": {
+    "en": "Local engine unavailable: {cause}. Keyword search only until fixed.",
+    "fr": "Moteur local indisponible : {cause}. Recherche par mots uniquement en attendant."
+  },
+  "memory.embedLocalStopped": {
+    "en": "Local engine stopped: keyword search only for new questions.",
+    "fr": "Moteur local arrêté : recherche par mots uniquement pour les nouvelles questions."
+  },
+  "memory.embedLocalStoppedByUser": {
+    "en": "Local engine stopped by you: keyword search only until you start it again (Settings → Models).",
+    "fr": "Moteur local arrêté par vous : recherche par mots uniquement jusqu'à son redémarrage (Paramètres → Modèles)."
+  },
   "missions.btnCancel": {
     "en": "Cancel",
     "fr": "Annuler"
@@ -5458,5 +5662,997 @@
   "settings.haloFailed": {
     "fr": "Echec de la mise a jour du decor",
     "en": "Could not update the overlay"
+  },
+  "settings.embTitle": {
+    "en": "Memory embeddings",
+    "fr": "Embeddings de la mémoire"
+  },
+  "settings.embDesc": {
+    "en": "The model that turns each memory into a vector, so the agent can find a note worded differently from the question. Separate from the chat model.",
+    "fr": "Le modèle qui transforme chaque souvenir en vecteur, pour retrouver une note formulée autrement que la question. Indépendant du modèle de chat."
+  },
+  "settings.embCurrent": {
+    "en": "In use",
+    "fr": "En service"
+  },
+  "settings.embNone": {
+    "en": "none (keyword search only)",
+    "fr": "aucun (recherche par mots uniquement)"
+  },
+  "settings.embSource": {
+    "en": "Source",
+    "fr": "Source"
+  },
+  "settings.embSourceSetting": {
+    "en": "saved setting",
+    "fr": "réglage enregistré"
+  },
+  "settings.embSourceEnv": {
+    "en": "launcher environment (LARUCHE_EMBED_URL)",
+    "fr": "environnement du lanceur (LARUCHE_EMBED_URL)"
+  },
+  "settings.embSourceDefault": {
+    "en": "default (local Ollama)",
+    "fr": "défaut (Ollama local)"
+  },
+  "settings.embState": {
+    "en": "State",
+    "fr": "État"
+  },
+  "settings.embService": {
+    "en": "service",
+    "fr": "service"
+  },
+  "settings.embRetrying": {
+    "en": "retrying automatically",
+    "fr": "nouvelles tentatives automatiques"
+  },
+  "settings.embMode": {
+    "en": "Engine",
+    "fr": "Moteur"
+  },
+  "settings.embModeOpenai": {
+    "en": "OpenAI-compatible server (llama.cpp, LM Studio, vLLM…)",
+    "fr": "Serveur compatible OpenAI (llama.cpp, LM Studio, vLLM…)"
+  },
+  "settings.embModeNone": {
+    "en": "None: keyword search only",
+    "fr": "Aucun : recherche par mots uniquement"
+  },
+  "settings.embModel": {
+    "en": "Embedding model",
+    "fr": "Modèle d'embeddings"
+  },
+  "settings.embList": {
+    "en": "List",
+    "fr": "Lister"
+  },
+  "settings.embListTitle": {
+    "en": "List the models this Ollama server offers",
+    "fr": "Lister les modèles proposés par ce serveur Ollama"
+  },
+  "settings.embListFound": {
+    "en": "{n} models on the server. Embedding models: {list}",
+    "fr": "{n} modèles sur le serveur. Modèles d'embeddings : {list}"
+  },
+  "settings.embListNone": {
+    "en": "{n} models on the server, none looks like an embedding model. Pull one, e.g. ollama pull nomic-embed-text",
+    "fr": "{n} modèles sur le serveur, aucun ne ressemble à un modèle d'embeddings. Téléchargez-en un, par ex. ollama pull nomic-embed-text"
+  },
+  "settings.embListError": {
+    "en": "Server not reachable: {e}",
+    "fr": "Serveur injoignable : {e}"
+  },
+  "settings.embRebuildNote": {
+    "en": "Changing models requires rebuilding memory embeddings. Your memories are preserved. Keyword search remains available during processing.",
+    "fr": "Changer de modèle nécessite de recalculer les vecteurs de la mémoire. Vos souvenirs sont conservés. La recherche par mots reste disponible pendant le traitement."
+  },
+  "settings.embTest": {
+    "en": "Test",
+    "fr": "Tester"
+  },
+  "settings.embTesting": {
+    "en": "Testing: one vector plus a short calibration (about ten calls)…",
+    "fr": "Test en cours : un vecteur puis une courte calibration (une dizaine d'appels)…"
+  },
+  "settings.embTestNone": {
+    "en": "No engine: nothing to test.",
+    "fr": "Aucun moteur : rien à tester."
+  },
+  "settings.embTestFail": {
+    "en": "The service did not answer: {e}",
+    "fr": "Le service n'a pas répondu : {e}"
+  },
+  "settings.embTestOk": {
+    "en": "Service responding · {dims} dimensions · {ms} ms · format {fmt}",
+    "fr": "Service joignable · {dims} dimensions · {ms} ms · format {fmt}"
+  },
+  "settings.embTestCalib": {
+    "en": "calibration: noise {b}, paraphrase {p}",
+    "fr": "calibration : bruit {b}, paraphrase {p}"
+  },
+  "settings.embApply": {
+    "en": "Apply",
+    "fr": "Appliquer"
+  },
+  "settings.embApplying": {
+    "en": "Applying…",
+    "fr": "Application…"
+  },
+  "settings.embAppliedRebuild": {
+    "en": "Model changed: rebuilding the vectors of {n} memories in the background. Follow it on the Memory page.",
+    "fr": "Modèle changé : reconstruction des vecteurs de {n} souvenirs en arrière-plan. Suivi sur la page Mémoire."
+  },
+  "settings.embAppliedSame": {
+    "en": "Setting saved. Same vector space: nothing to rebuild.",
+    "fr": "Réglage enregistré. Même espace vectoriel : rien à reconstruire."
+  },
+  "settings.embAppliedWarn": {
+    "en": "The service did not answer yet ({e}); vectorization will start when it does.",
+    "fr": "Le service n'a pas encore répondu ({e}) ; la vectorisation démarrera dès qu'il répondra."
+  },
+  "settings.embReset": {
+    "en": "Forget the setting",
+    "fr": "Oublier le réglage"
+  },
+  "settings.embResetDone": {
+    "en": "Setting forgotten: the launcher environment or the default applies again.",
+    "fr": "Réglage oublié : l'environnement du lanceur ou le défaut s'applique à nouveau."
+  },
+  "settings.embModeLocal": {
+    "en": "LaRuche local (built-in llama.cpp)",
+    "fr": "LaRuche local (llama.cpp intégré)"
+  },
+  "settings.embLocalMissing": {
+    "en": "engine not found",
+    "fr": "moteur introuvable"
+  },
+  "settings.embGguf": {
+    "en": "GGUF model file",
+    "fr": "Fichier de modèle GGUF"
+  },
+  "settings.embGgufHint": {
+    "en": "Absolute path of an embedding model in GGUF format. LaRuche starts and stops the engine itself; no terminal, no Ollama needed.",
+    "fr": "Chemin absolu d'un modèle d'embeddings au format GGUF. LaRuche démarre et arrête le moteur elle-même : ni terminal, ni Ollama."
+  },
+  "settings.localEngineTitle": {
+    "en": "Local engine (llama.cpp)",
+    "fr": "Moteur local (llama.cpp)"
+  },
+  "settings.localEngineMissing": {
+    "en": "No llama-server found. Install llama.cpp (Homebrew, a package, or the LaRuche build) or set LARUCHE_LLAMA_SERVER to its path.",
+    "fr": "Aucun llama-server trouvé. Installez llama.cpp (Homebrew, un paquet, ou le build LaRuche) ou définissez LARUCHE_LLAMA_SERVER vers son chemin."
+  },
+  "settings.localEngineLookedIn": {
+    "en": "Looked in:",
+    "fr": "Cherché dans :"
+  },
+  "settings.localEngineRedetect": {
+    "en": "Look again",
+    "fr": "Chercher à nouveau"
+  },
+  "settings.localEngineBinary": {
+    "en": "Binary",
+    "fr": "Binaire"
+  },
+  "settings.localEngineSource": {
+    "en": "Provenance",
+    "fr": "Provenance"
+  },
+  "settings.localProvEnv": {
+    "en": "LARUCHE_LLAMA_SERVER",
+    "fr": "LARUCHE_LLAMA_SERVER"
+  },
+  "settings.localProvDist": {
+    "en": "shipped with LaRuche",
+    "fr": "livré avec LaRuche"
+  },
+  "settings.localProvHome": {
+    "en": "LaRuche profile folder",
+    "fr": "dossier de profil LaRuche"
+  },
+  "settings.localProvPath": {
+    "en": "external (on the PATH)",
+    "fr": "externe (sur le PATH)"
+  },
+  "settings.localEngineVersion": {
+    "en": "Version",
+    "fr": "Version"
+  },
+  "settings.localPinned": {
+    "en": "prepared for {v}",
+    "fr": "prévu pour {v}"
+  },
+  "settings.localEngineDevices": {
+    "en": "Devices",
+    "fr": "Périphériques"
+  },
+  "settings.localCpuOnly": {
+    "en": "CPU only",
+    "fr": "CPU seul"
+  },
+  "settings.localEngineEmbState": {
+    "en": "Embeddings engine",
+    "fr": "Moteur embeddings"
+  },
+  "settings.localEngineStart": {
+    "en": "Start",
+    "fr": "Démarrer"
+  },
+  "settings.localEngineStop": {
+    "en": "Stop",
+    "fr": "Arrêter"
+  },
+  "settings.localEngineLog": {
+    "en": "Log",
+    "fr": "Journal"
+  },
+  "settings.localEngineStarted": {
+    "en": "Engine ready.",
+    "fr": "Moteur prêt."
+  },
+  "settings.localEngineStopped": {
+    "en": "Engine stopped.",
+    "fr": "Moteur arrêté."
+  },
+  "settings.navLocal": {
+    "en": "Local models",
+    "fr": "Modèles locaux"
+  },
+  "settings.localProviderType": {
+    "en": "LaRuche local (built-in llama.cpp)",
+    "fr": "LaRuche local (llama.cpp intégré)"
+  },
+  "settings.localProviderDesc": {
+    "en": "Runs the GGUF chat models of the models folder with the engine LaRuche starts and stops itself. No address, no key. Models are managed in",
+    "fr": "Exécute les modèles de chat GGUF du dossier des modèles avec le moteur que LaRuche démarre et arrête elle-même. Ni adresse, ni clé. Les modèles se gèrent dans"
+  },
+  "local.loading": {
+    "en": "Reading the models folder…",
+    "fr": "Lecture du dossier des modèles…"
+  },
+  "local.title": {
+    "en": "Local models (GGUF)",
+    "fr": "Modèles locaux (GGUF)"
+  },
+  "local.desc": {
+    "en": "The model files LaRuche can run itself with the built-in llama.cpp engine. What is shown comes from each file's header, never from its name.",
+    "fr": "Les fichiers de modèles que LaRuche peut exécuter elle-même avec le moteur llama.cpp intégré. Ce qui est affiché vient de l'en-tête de chaque fichier, jamais de son nom."
+  },
+  "local.folder": {
+    "en": "Folder",
+    "fr": "Dossier"
+  },
+  "local.totalSize": {
+    "en": "Disk used",
+    "fr": "Espace occupé"
+  },
+  "local.free": {
+    "en": "{n} free",
+    "fr": "{n} libres"
+  },
+  "local.noEngineNote": {
+    "en": "No llama-server found: the files are listed but cannot be run until an engine is installed (Models & Providers → Local engine).",
+    "fr": "Aucun llama-server trouvé : les fichiers sont listés mais ne peuvent pas être exécutés tant qu'un moteur n'est pas installé (Modèles & Providers → Moteur local)."
+  },
+  "local.openFolder": {
+    "en": "Open the folder",
+    "fr": "Ouvrir le dossier"
+  },
+  "local.openFolderFail": {
+    "en": "Could not open the folder from here. It is: {p}",
+    "fr": "Impossible d'ouvrir le dossier depuis ici. Il se trouve dans : {p}"
+  },
+  "local.refresh": {
+    "en": "Refresh",
+    "fr": "Rafraîchir"
+  },
+  "local.importTitle": {
+    "en": "Import a GGUF file already on this machine",
+    "fr": "Importer un fichier GGUF déjà présent sur cette machine"
+  },
+  "local.importCopy": {
+    "en": "copy into the folder",
+    "fr": "copier dans le dossier"
+  },
+  "local.importRef": {
+    "en": "keep in place (reference)",
+    "fr": "laisser en place (référence)"
+  },
+  "local.importBtn": {
+    "en": "Import",
+    "fr": "Importer"
+  },
+  "local.importHint": {
+    "en": "The original is never moved or deleted. A copy takes as much space as the file; a reference breaks if the file moves. You can also drop .gguf files straight into the folder.",
+    "fr": "L'original n'est jamais déplacé ni supprimé. Une copie occupe autant d'espace que le fichier ; une référence se casse si le fichier bouge. Vous pouvez aussi déposer des .gguf directement dans le dossier."
+  },
+  "local.importNeedPath": {
+    "en": "Enter the path of a .gguf file.",
+    "fr": "Indiquez le chemin d'un fichier .gguf."
+  },
+  "local.importCopying": {
+    "en": "Checking the header, then copying…",
+    "fr": "Vérification de l'en-tête, puis copie…"
+  },
+  "local.importLinking": {
+    "en": "Checking the header…",
+    "fr": "Vérification de l'en-tête…"
+  },
+  "local.importDone": {
+    "en": "Imported: {n}",
+    "fr": "Importé : {n}"
+  },
+  "local.empty": {
+    "en": "No model file yet. Download one from a catalog (next to the search), import one, or drop a .gguf into the folder.",
+    "fr": "Aucun fichier de modèle pour l'instant. Téléchargez-en un depuis un catalogue, importez-en un, ou déposez un .gguf dans le dossier."
+  },
+  "local.roleChat": {
+    "en": "chat",
+    "fr": "chat"
+  },
+  "local.roleEmbeddings": {
+    "en": "embeddings",
+    "fr": "embeddings"
+  },
+  "local.roleProjector": {
+    "en": "vision projector",
+    "fr": "projecteur vision"
+  },
+  "local.roleUnknown": {
+    "en": "role not verified",
+    "fr": "rôle non vérifié"
+  },
+  "local.stateAvailable": {
+    "en": "available",
+    "fr": "disponible"
+  },
+  "local.stateIncomplete": {
+    "en": "incomplete (being written)",
+    "fr": "incomplet (en cours d'écriture)"
+  },
+  "local.stateDownloading": {
+    "en": "downloading",
+    "fr": "téléchargement"
+  },
+  "local.stateIncompatible": {
+    "en": "not a usable GGUF",
+    "fr": "GGUF inutilisable"
+  },
+  "local.stateMissing": {
+    "en": "file not found",
+    "fr": "fichier introuvable"
+  },
+  "local.external": {
+    "en": "referenced",
+    "fr": "référencé"
+  },
+  "local.duplicate": {
+    "en": "duplicate",
+    "fr": "doublon"
+  },
+  "local.file": {
+    "en": "File",
+    "fr": "Fichier"
+  },
+  "local.path": {
+    "en": "Path",
+    "fr": "Chemin"
+  },
+  "local.size": {
+    "en": "Size",
+    "fr": "Taille"
+  },
+  "local.quant": {
+    "en": "Quantization",
+    "fr": "Quantification"
+  },
+  "local.arch": {
+    "en": "Architecture",
+    "fr": "Architecture"
+  },
+  "local.context": {
+    "en": "Context (tokens)",
+    "fr": "Contexte (tokens)"
+  },
+  "local.dims": {
+    "en": "Dimensions",
+    "fr": "Dimensions"
+  },
+  "local.params": {
+    "en": "Parameters",
+    "fr": "Paramètres"
+  },
+  "local.vision": {
+    "en": "Vision",
+    "fr": "Vision"
+  },
+  "local.visionOk": {
+    "en": "projector verified",
+    "fr": "projecteur vérifié"
+  },
+  "local.visionUnverified": {
+    "en": "projector linked, not verified",
+    "fr": "projecteur associé, non vérifié"
+  },
+  "local.visionNoProjector": {
+    "en": "no projector linked",
+    "fr": "aucun projecteur associé"
+  },
+  "local.usedBy": {
+    "en": "Used by",
+    "fr": "Utilisé par"
+  },
+  "local.usedEmbeddings": {
+    "en": "memory embeddings",
+    "fr": "embeddings de la mémoire"
+  },
+  "local.usedChat": {
+    "en": "chat engine",
+    "fr": "moteur de chat"
+  },
+  "local.usedProjector": {
+    "en": "chat engine (vision)",
+    "fr": "moteur de chat (vision)"
+  },
+  "local.source": {
+    "en": "Source",
+    "fr": "Source"
+  },
+  "local.checksum": {
+    "en": "Checksum",
+    "fr": "Somme de contrôle"
+  },
+  "local.checksumOk": {
+    "en": "verified",
+    "fr": "vérifiée"
+  },
+  "local.checksumUnverified": {
+    "en": "known, not verified",
+    "fr": "connue, non vérifiée"
+  },
+  "local.notVerified": {
+    "en": "not verified",
+    "fr": "non vérifié"
+  },
+  "local.useForEmbeddings": {
+    "en": "Use for memory embeddings",
+    "fr": "Utiliser pour les embeddings"
+  },
+  "local.markChat": {
+    "en": "Mark as chat",
+    "fr": "Marquer comme chat"
+  },
+  "local.markEmbeddings": {
+    "en": "Mark as embeddings",
+    "fr": "Marquer comme embeddings"
+  },
+  "local.delete": {
+    "en": "Delete",
+    "fr": "Supprimer"
+  },
+  "local.forget": {
+    "en": "Forget",
+    "fr": "Oublier"
+  },
+  "local.deleteConfirm": {
+    "en": "Delete {n} ({s}) from disk? This cannot be undone.",
+    "fr": "Supprimer {n} ({s}) du disque ? Cette action est irréversible."
+  },
+  "local.forgetConfirm": {
+    "en": "Forget the reference to {n}? The file itself is left untouched.",
+    "fr": "Oublier la référence vers {n} ? Le fichier lui-même n'est pas touché."
+  },
+  "local.deleteSharedConfirm": {
+    "en": "{e}. Delete anyway? Those models will lose their vision projector.",
+    "fr": "{e}. Supprimer quand même ? Ces modèles perdront leur projecteur vision."
+  },
+  "local.deleted": {
+    "en": "Done.",
+    "fr": "Fait."
+  },
+  "local.applyingEmbeddings": {
+    "en": "Starting the engine and testing the model…",
+    "fr": "Démarrage du moteur et test du modèle…"
+  },
+  "local.causeEngineMissing": {
+    "en": "llama-server not found",
+    "fr": "llama-server introuvable"
+  },
+  "local.causeModelMissing": {
+    "en": "model file not found",
+    "fr": "fichier de modèle introuvable"
+  },
+  "local.causePort": {
+    "en": "no free port",
+    "fr": "aucun port libre"
+  },
+  "local.causeMemory": {
+    "en": "not enough memory for this model",
+    "fr": "mémoire insuffisante pour ce modèle"
+  },
+  "local.causeIncompatible": {
+    "en": "model not supported by this engine build",
+    "fr": "modèle non pris en charge par ce build du moteur"
+  },
+  "local.causeTimeout": {
+    "en": "the engine did not become ready in time",
+    "fr": "le moteur n'est pas devenu prêt à temps"
+  },
+  "local.causeArgs": {
+    "en": "invalid engine options",
+    "fr": "options du moteur invalides"
+  },
+  "local.causeCrash": {
+    "en": "repeated crashes",
+    "fr": "plantages répétés"
+  },
+  "local.causeOther": {
+    "en": "start failed (see the log)",
+    "fr": "démarrage échoué (voir le journal)"
+  },
+  "local.chatEnginePrefix": {
+    "en": "LaRuche local engine:",
+    "fr": "Moteur local LaRuche :"
+  },
+  "local.chatModelUnknown": {
+    "en": "LaRuche local: the model \"{m}\" is not an available chat model. Available: {liste}. Check Settings → Local models.",
+    "fr": "LaRuche local : le modèle « {m} » n'est pas un modèle de chat disponible. Disponibles : {liste}. Voir Paramètres → Modèles locaux."
+  },
+  "local.phaseStopped": {
+    "en": "stopped",
+    "fr": "arrêté"
+  },
+  "local.phaseStarting": {
+    "en": "starting",
+    "fr": "démarrage"
+  },
+  "local.phaseLoading": {
+    "en": "loading the model",
+    "fr": "chargement du modèle"
+  },
+  "local.phaseReady": {
+    "en": "ready",
+    "fr": "prêt"
+  },
+  "local.phaseStopping": {
+    "en": "stopping",
+    "fr": "arrêt"
+  },
+  "local.phaseError": {
+    "en": "error",
+    "fr": "erreur"
+  },
+  "local.phaseCrash": {
+    "en": "crashed, restarting",
+    "fr": "plantage, redémarrage"
+  },
+  "local.optional": {
+    "en": "optional",
+    "fr": "facultatif"
+  },
+  "local.dlTitle": {
+    "en": "Downloads",
+    "fr": "Téléchargements"
+  },
+  "local.dlNone": {
+    "en": "No download in progress.",
+    "fr": "Aucun téléchargement en cours."
+  },
+  "local.dlCatalogTitle": {
+    "en": "Catalog",
+    "fr": "Catalogue"
+  },
+  "local.dlCatalogDesc": {
+    "en": "A short list of models known to work with the built-in engine. Sizes are approximate; the exact size and the sha256 come from Hugging Face and are verified after download. Nothing is downloaded without your click.",
+    "fr": "Une courte liste de modèles connus pour fonctionner avec le moteur intégré. Les tailles sont approximatives ; la taille exacte et le sha256 viennent de Hugging Face et sont vérifiés après téléchargement. Rien n'est téléchargé sans votre clic."
+  },
+  "local.dlSize": {
+    "en": "Download",
+    "fr": "Téléchargement"
+  },
+  "local.dlPlusProjector": {
+    "en": "vision projector",
+    "fr": "projecteur vision"
+  },
+  "local.dlRam": {
+    "en": "about {n} GB of RAM",
+    "fr": "environ {n} Go de RAM"
+  },
+  "local.dlLicence": {
+    "en": "License",
+    "fr": "Licence"
+  },
+  "local.dlAlready": {
+    "en": "already in the folder",
+    "fr": "déjà dans le dossier"
+  },
+  "local.dlInProgress": {
+    "en": "downloading…",
+    "fr": "téléchargement en cours…"
+  },
+  "local.dlGet": {
+    "en": "Download",
+    "fr": "Télécharger"
+  },
+  "local.dlUrlTitle": {
+    "en": "Download from a URL",
+    "fr": "Télécharger depuis une URL"
+  },
+  "local.dlUrlBtn": {
+    "en": "Download",
+    "fr": "Télécharger"
+  },
+  "local.dlUrlHint": {
+    "en": "Direct link to a .gguf file (http or https). The file is checked to be a GGUF; without a sha256 it is not authenticated.",
+    "fr": "Lien direct vers un fichier .gguf (http ou https). Le fichier est vérifié comme GGUF ; sans sha256 il n'est pas authentifié."
+  },
+  "local.dlNeedUrl": {
+    "en": "Enter a URL.",
+    "fr": "Indiquez une URL."
+  },
+  "local.dlAsking": {
+    "en": "Asking Hugging Face for the size and checksum…",
+    "fr": "Demande de la taille et du checksum à Hugging Face…"
+  },
+  "local.dlStarted": {
+    "en": "Download queued.",
+    "fr": "Téléchargement ajouté à la file."
+  },
+  "local.dlQueued": {
+    "en": "queued",
+    "fr": "en attente"
+  },
+  "local.dlDownloading": {
+    "en": "downloading",
+    "fr": "téléchargement"
+  },
+  "local.dlPaused": {
+    "en": "paused",
+    "fr": "en pause"
+  },
+  "local.dlVerifying": {
+    "en": "verifying",
+    "fr": "vérification"
+  },
+  "local.dlDone": {
+    "en": "done",
+    "fr": "terminé"
+  },
+  "local.dlFailed": {
+    "en": "failed",
+    "fr": "échec"
+  },
+  "local.dlCauseUrl": {
+    "en": "invalid address",
+    "fr": "adresse invalide"
+  },
+  "local.dlCauseHttp": {
+    "en": "the server refused",
+    "fr": "le serveur a refusé"
+  },
+  "local.dlCauseHtml": {
+    "en": "a web page came instead of a model",
+    "fr": "une page web est arrivée à la place d'un modèle"
+  },
+  "local.dlCauseGguf": {
+    "en": "not a GGUF file",
+    "fr": "ce n'est pas un fichier GGUF"
+  },
+  "local.dlCauseDisk": {
+    "en": "not enough disk space",
+    "fr": "espace disque insuffisant"
+  },
+  "local.dlCauseSize": {
+    "en": "size differs from what was expected",
+    "fr": "taille différente de celle attendue"
+  },
+  "local.dlCauseChecksum": {
+    "en": "checksum mismatch, file discarded",
+    "fr": "somme de contrôle incorrecte, fichier rejeté"
+  },
+  "local.dlCauseNetwork": {
+    "en": "connection lost",
+    "fr": "connexion perdue"
+  },
+  "local.dlCauseCancelled": {
+    "en": "cancelled",
+    "fr": "annulé"
+  },
+  "local.dlUnknownSize": {
+    "en": "size unknown",
+    "fr": "taille inconnue"
+  },
+  "local.dlLeft": {
+    "en": "left (estimate)",
+    "fr": "restantes (estimation)"
+  },
+  "local.dlVerifiedSha": {
+    "en": "sha256 verified",
+    "fr": "sha256 vérifié"
+  },
+  "local.dlNotAuthenticated": {
+    "en": "GGUF checked, not authenticated",
+    "fr": "GGUF vérifié, non authentifié"
+  },
+  "local.dlCancel": {
+    "en": "Cancel",
+    "fr": "Annuler"
+  },
+  "local.dlResume": {
+    "en": "Resume",
+    "fr": "Reprendre"
+  },
+  "local.dlDelete": {
+    "en": "Delete partial",
+    "fr": "Supprimer le partiel"
+  },
+  "local.dlDismiss": {
+    "en": "Dismiss",
+    "fr": "Masquer"
+  },
+  "local.redownload": {
+    "en": "Download again",
+    "fr": "Retélécharger"
+  },
+  "local.capChat": {
+    "en": "chat",
+    "fr": "chat"
+  },
+  "local.capTools": {
+    "en": "tool calls",
+    "fr": "appels d'outils"
+  },
+  "local.capVision": {
+    "en": "vision",
+    "fr": "vision"
+  },
+  "local.capEmbeddings": {
+    "en": "embeddings",
+    "fr": "embeddings"
+  },
+  "local.settings": {
+    "en": "Engine settings",
+    "fr": "Réglages du moteur"
+  },
+  "local.lsTitle": {
+    "en": "Engine settings for this model",
+    "fr": "Réglages du moteur pour ce modèle"
+  },
+  "local.lsLoaded": {
+    "en": "currently loaded: saving restarts the engine",
+    "fr": "actuellement chargé : enregistrer redémarre le moteur"
+  },
+  "local.lsIntro": {
+    "en": "Load-time settings: they apply when the engine starts this file. Empty = LaRuche's default (shown as placeholder). A dot marks a changed value.",
+    "fr": "Réglages de chargement : ils s'appliquent quand le moteur démarre ce fichier. Vide = défaut LaRuche (affiché en gris). Un point marque une valeur modifiée."
+  },
+  "local.lsSimple": {
+    "en": "Simple",
+    "fr": "Simple"
+  },
+  "local.lsDefault": {
+    "en": "default ({v})",
+    "fr": "défaut ({v})"
+  },
+  "local.lsModified": {
+    "en": "changed from the default",
+    "fr": "modifié par rapport au défaut"
+  },
+  "local.lsCtx": {
+    "en": "Context (tokens)",
+    "fr": "Contexte (tokens)"
+  },
+  "local.lsCtxHint": {
+    "en": "The model was trained for {n}. Bigger = more history and tools, more memory. 0 = the model's own.",
+    "fr": "Le modèle est entraîné pour {n}. Plus grand = plus d'historique et d'outils, plus de mémoire. 0 = celui du modèle."
+  },
+  "local.lsNgl": {
+    "en": "Acceleration",
+    "fr": "Accélération"
+  },
+  "local.lsNglHint": {
+    "en": "auto: the engine puts what fits on the GPU · all: everything · 0: CPU only.",
+    "fr": "auto : le moteur met sur le GPU ce qui rentre · all : tout · 0 : CPU seul."
+  },
+  "local.lsNglCpuHint": {
+    "en": "This engine build lists no GPU device: everything runs on the CPU whatever the value.",
+    "fr": "Ce build du moteur ne liste aucun GPU : tout tourne sur le CPU quelle que soit la valeur."
+  },
+  "local.lsEstimate": {
+    "en": "Estimated memory:",
+    "fr": "Mémoire estimée :"
+  },
+  "local.lsEstimateDetail": {
+    "en": "weights {p} + KV cache {k} for {c} tokens",
+    "fr": "poids {p} + cache KV {k} pour {c} tokens"
+  },
+  "local.lsMachine": {
+    "en": "this machine: {r} RAM, {t} threads",
+    "fr": "cette machine : {r} de RAM, {t} threads"
+  },
+  "local.lsTooBig": {
+    "en": "likely too big for this machine",
+    "fr": "probablement trop pour cette machine"
+  },
+  "local.lsEstimateNote": {
+    "en": "(a rough, pessimistic estimate, not a speed promise)",
+    "fr": "(estimation grossière et prudente, pas une promesse de vitesse)"
+  },
+  "local.lsAdvanced": {
+    "en": "Advanced",
+    "fr": "Avancé"
+  },
+  "local.lsThreads": {
+    "en": "CPU threads",
+    "fr": "Threads CPU"
+  },
+  "local.lsThreadsHint": {
+    "en": "Empty: the engine decides (usually the performance cores).",
+    "fr": "Vide : le moteur décide (en général les cœurs performants)."
+  },
+  "local.lsBatch": {
+    "en": "Batch size",
+    "fr": "Taille de lot (batch)"
+  },
+  "local.lsBatchHint": {
+    "en": "Tokens per prompt-processing batch. Larger is faster on GPU and needs more memory.",
+    "fr": "Tokens par lot au traitement du prompt. Plus grand = plus rapide sur GPU, plus de mémoire."
+  },
+  "local.lsUbatch": {
+    "en": "Physical batch (ubatch)",
+    "fr": "Lot physique (ubatch)"
+  },
+  "local.lsPooling": {
+    "en": "Pooling",
+    "fr": "Pooling"
+  },
+  "local.lsPoolingHint": {
+    "en": "How token vectors are merged into one. Changing it changes the vectors: the memory is rebuilt.",
+    "fr": "Comment les vecteurs des tokens sont fusionnés en un seul. En changer change les vecteurs : la mémoire est reconstruite."
+  },
+  "local.lsModelDefault": {
+    "en": "model's own",
+    "fr": "celui du modèle"
+  },
+  "local.lsParallel": {
+    "en": "Parallel slots",
+    "fr": "Slots parallèles"
+  },
+  "local.lsParallelHint": {
+    "en": "Conversations served at once. Each slot reserves a full context of KV cache.",
+    "fr": "Conversations servies en même temps. Chaque slot réserve un contexte complet de cache KV."
+  },
+  "local.lsFlash": {
+    "en": "Flash attention",
+    "fr": "Flash attention"
+  },
+  "local.lsFlashHint": {
+    "en": "Faster and lighter on supported backends; auto lets the engine decide.",
+    "fr": "Plus rapide et plus léger sur les backends qui le gèrent ; auto laisse le moteur décider."
+  },
+  "local.lsCacheK": {
+    "en": "KV cache type (K)",
+    "fr": "Type du cache KV (K)"
+  },
+  "local.lsCacheV": {
+    "en": "KV cache type (V)",
+    "fr": "Type du cache KV (V)"
+  },
+  "local.lsCacheHint": {
+    "en": "q8_0 halves the cache memory for a small quality cost; needs flash attention for V.",
+    "fr": "q8_0 divise par deux la mémoire du cache pour un léger coût en qualité ; nécessite flash attention pour V."
+  },
+  "local.lsExpert": {
+    "en": "Expert",
+    "fr": "Expert"
+  },
+  "local.lsExpertHint": {
+    "en": "Extra llama-server options, one per token, passed as is (no shell). Options LaRuche manages are refused: host, port, model, projector, API key, log file, web UI, model directories. An option unknown to the engine makes the start fail with its message.",
+    "fr": "Options llama-server supplémentaires, un mot par option, passées telles quelles (sans shell). Les options gérées par LaRuche sont refusées : host, port, modèle, projecteur, clé API, fichier journal, interface web, dossiers de modèles. Une option inconnue du moteur fait échouer le démarrage avec son message."
+  },
+  "local.lsCommand": {
+    "en": "Resulting command line (port chosen at start):",
+    "fr": "Ligne de commande résultante (port choisi au démarrage) :"
+  },
+  "local.lsGenerationNote": {
+    "en": "Generation settings (temperature, top-p, max tokens…) are per request: Settings → Generation.",
+    "fr": "Les réglages de génération (température, top-p, tokens max…) sont par requête : Paramètres → Génération."
+  },
+  "local.lsSave": {
+    "en": "Save",
+    "fr": "Enregistrer"
+  },
+  "local.lsReset": {
+    "en": "Back to recommended",
+    "fr": "Revenir aux valeurs recommandées"
+  },
+  "local.lsRestartConfirm": {
+    "en": "This model is loaded: saving restarts its engine now. Continue?",
+    "fr": "Ce modèle est chargé : enregistrer redémarre son moteur maintenant. Continuer ?"
+  },
+  "local.lsSaved": {
+    "en": "Saved. Applied at the next start.",
+    "fr": "Enregistré. Appliqué au prochain démarrage."
+  },
+  "local.lsSavedRestarted": {
+    "en": "Saved and applied: the engine restarted.",
+    "fr": "Enregistré et appliqué : le moteur a redémarré."
+  },
+  "local.lsSavedDeferred": {
+    "en": "Saved. A generation is running: the engine will use the new settings at its next start.",
+    "fr": "Enregistré. Une génération est en cours : le moteur prendra les nouveaux réglages à son prochain démarrage."
+  },
+  "local.visionVerify": {
+    "en": "Test the pair",
+    "fr": "Tester la paire"
+  },
+  "local.visionHint": {
+    "en": "Vision needs a projector file (mmproj) made for this model. The catalog downloads both together; a projector dropped in the folder appears in this list.",
+    "fr": "La vision demande un fichier projecteur (mmproj) fait pour ce modèle. Le catalogue télécharge les deux ensemble ; un projecteur déposé dans le dossier apparaît dans cette liste."
+  },
+  "local.visionLinked": {
+    "en": "Projector linked (not verified yet: test the pair).",
+    "fr": "Projecteur associé (non vérifié : testez la paire)."
+  },
+  "local.visionUnlinked": {
+    "en": "Projector unlinked.",
+    "fr": "Projecteur dissocié."
+  },
+  "local.visionVerifying": {
+    "en": "Loading the model with its projector…",
+    "fr": "Chargement du modèle avec son projecteur…"
+  },
+  "local.visionVerified": {
+    "en": "Vision verified: the engine loaded the model and its projector. Images sent in the chat reach this model.",
+    "fr": "Vision vérifiée : le moteur a chargé le modèle et son projecteur. Les images envoyées dans le chat parviennent à ce modèle."
+  },
+  "local.visionIncompatible": {
+    "en": "The engine did not accept this pair: {e}",
+    "fr": "Le moteur n'a pas accepté cette paire : {e}"
+  },
+  "local.projectorUsedBy": {
+    "en": "Used by",
+    "fr": "Utilisé par"
+  },
+  "local.projectorUnused": {
+    "en": "no model linked",
+    "fr": "aucun modèle associé"
+  },
+  "local.chatNoVision": {
+    "en": "LaRuche local: the model \"{m}\" has no vision projector linked, so it cannot read the image. Link one in Settings → Local models, or pick a vision model.",
+    "fr": "LaRuche local : le modèle « {m} » n'a pas de projecteur vision associé, il ne peut pas lire l'image. Associez-en un dans Paramètres → Modèles locaux, ou choisissez un modèle vision."
+  },
+  "local.recoTitle": {
+    "en": "What this machine can run (estimates)",
+    "fr": "Ce que cette machine peut faire tourner (estimations)"
+  },
+  "local.recoMachine": {
+    "en": "Detected",
+    "fr": "Détecté"
+  },
+  "local.recoGpuMem": {
+    "en": "GPU memory",
+    "fr": "mémoire GPU"
+  },
+  "local.recoNoGpuInfo": {
+    "en": "GPU not readable: cautious estimate",
+    "fr": "GPU non lisible : estimation prudente"
+  },
+  "local.recoEmbeddings": {
+    "en": "Memory embeddings",
+    "fr": "Embeddings de la mémoire"
+  },
+  "local.recoChat": {
+    "en": "Local chat (optional)",
+    "fr": "Chat local (facultatif)"
+  },
+  "local.recoChatNone": {
+    "en": "no catalog model fits the ~{b} GB budget; the memory works without one",
+    "fr": "aucun modèle du catalogue ne tient dans le budget d'environ {b} Go ; la mémoire fonctionne sans"
+  },
+  "local.recoNote": {
+    "en": "Budget ≈ {b} GB for weights + cache, after what the system keeps. Speed depends on the hardware; these are estimates, not guarantees. French and multilingual use: Qwen3 and Gemma 3 handle it well.",
+    "fr": "Budget ≈ {b} Go pour poids + cache, une fois déduit ce que le système garde. La vitesse dépend du matériel ; ce sont des estimations, pas des garanties. Usage en français et multilingue : Qwen3 et Gemma 3 s'en sortent bien."
   }
 }

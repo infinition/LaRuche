@@ -134,6 +134,7 @@ LaRuche.i18n = (function(){
     root.querySelectorAll('[data-i18n-html]').forEach(function(el){ el.innerHTML = t(el.getAttribute('data-i18n-html')); });
     root.querySelectorAll('[data-i18n-ph]').forEach(function(el){ el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
     root.querySelectorAll('[data-i18n-title]').forEach(function(el){ el.setAttribute('title', t(el.getAttribute('data-i18n-title'))); });
+    root.querySelectorAll('[data-i18n-aria-label]').forEach(function(el){ el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label'))); });
   }
   return { t:t, add:add, setLang:setLang, applyStatic:applyStatic, get:function(){ return lang; }, DICT:DICT };
 })();
@@ -688,7 +689,17 @@ LaRuche.Console = (function(){
           sid ? function(){ openSession(sid); } : null);
         break;
       }
-      case 'MemorySaved': { if (typeof LaRuche !== 'undefined' && LaRuche.Memory && typeof LaRuche.Memory.current === 'function') { var cnode = LaRuche.Memory.current(); if (cnode && pl.node_id && String(cnode) === String(pl.node_id)) { LaRuche.Memory.loadNode(cnode); } } break; } case 'KanbanTask': {
+      case 'MemorySaved': { if (typeof LaRuche !== 'undefined' && LaRuche.Memory && typeof LaRuche.Memory.current === 'function') { var cnode = LaRuche.Memory.current(); if (cnode && pl.node_id && String(cnode) === String(pl.node_id)) { LaRuche.Memory.loadNode(cnode); } } break; }
+      case 'SystemStatus': {
+        // The memory vectorizer publishes its state here (actor `embeddings`):
+        // the Memory page follows the rebuild through the poll it already has.
+        if((ev.actor === 'embeddings' || ev.actor === 'moteur_local') && LaRuche.Memory && LaRuche.Memory.onEmbeddingsEvent) LaRuche.Memory.onEmbeddingsEvent(pl);
+        if((ev.actor === 'embeddings' || ev.actor === 'moteur_local') && LaRuche.Settings && LaRuche.Settings.embRefreshState) LaRuche.Settings.embRefreshState();
+        if(ev.actor === 'moteur_local' && LaRuche.Settings && LaRuche.Settings.localEngineEvent) LaRuche.Settings.localEngineEvent(pl);
+        if(ev.actor === 'telechargements' && LaRuche.Settings && LaRuche.Settings.localDlEvent) LaRuche.Settings.localDlEvent(pl);
+        break;
+      }
+      case 'KanbanTask': {
         // payload: {task_id, title}
         var ktitle = pl.title || LaRuche.i18n.t('core.kanbanTaskTitle',{id:tid||''});
         LaRuche.Toast.show(LaRuche.i18n.t('core.kanbanToast',{title:String(ktitle).substring(0,55)}), 'info', 7000,

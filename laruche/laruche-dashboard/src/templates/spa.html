@@ -454,11 +454,32 @@
           <span class="mem2-title" data-i18n="nav.memory">Memory</span>
           <span class="mem2-stats" id="mem2Stats">--</span>
         </div>
+        <!-- Real state of the memory's vectors: coverage counted in the base for the
+             current model, and availability of the embedding service, kept apart.
+             Filled by LaRuche.Memory.renderEmbeddings; hidden on backends without vectors. -->
+        <div class="mem2-embed" id="mem2Embed" hidden>
+          <div class="mem2-embed-row">
+            <span class="mem2-embed-dot" id="mem2EmbedDot" aria-hidden="true"></span>
+            <span class="mem2-embed-text" id="mem2EmbedText" role="status" aria-live="polite"></span>
+            <button type="button" class="mem2-embed-btn mem2-embed-action" id="mem2EmbedAction" hidden onclick="LaRuche.Memory.resumeEmbeddings()"></button>
+            <button type="button" class="mem2-embed-btn" id="mem2EmbedInfo" aria-expanded="false" aria-controls="mem2EmbedDetail" onclick="LaRuche.Memory.toggleEmbeddingsDetail()" data-i18n-title="memory.embedDetailsTitle" title="Technical details" data-i18n-aria-label="memory.embedDetailsTitle" aria-label="Technical details">&#9432;</button>
+          </div>
+          <div class="mem2-embed-bar" id="mem2EmbedBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-aria-label="memory.embedBarLabel" aria-label="Memory vectorization progress"><div class="mem2-embed-fill" id="mem2EmbedFill"></div></div>
+          <div class="mem2-embed-sub" id="mem2EmbedSub"></div>
+          <div class="mem2-embed-detail" id="mem2EmbedDetail" hidden></div>
+        </div>
         <div class="mem2-search" style="display:flex; gap:5px;">
           <input id="mem2Search" type="text" data-i18n-ph="mem.searchPlaceholder" placeholder="Search..." spellcheck="false" style="flex:1;">
-          <button id="mem2SearchExact" onclick="LaRuche.Memory.toggleExact()" data-i18n-title="mem.tipSemanticSearch" title="Semantic search (click to switch to exact content search)" style="background:var(--bg-hover);border:1px solid var(--border);color:var(--text-muted);border-radius:4px;cursor:pointer;padding:0 8px;font-size:11px;">≈</button>
           <button onclick="LaRuche.Memory.toggleAll(true)" data-i18n-title="mem.tipExpandAll" title="Expand all" style="background:var(--bg-hover);border:1px solid var(--border);color:var(--text-muted);border-radius:4px;cursor:pointer;padding:0 8px;">+</button>
           <button onclick="LaRuche.Memory.toggleAll(false)" data-i18n-title="mem.tipCollapseAll" title="Collapse all" style="background:var(--bg-hover);border:1px solid var(--border);color:var(--text-muted);border-radius:4px;cursor:pointer;padding:0 8px;">-</button>
+        </div>
+        <!-- Search mode, said in words: by meaning (needs the embedding service)
+             or exact words. Chosen by default from the service state, and
+             LaRuche.Memory.setSearchMode keeps a manual choice for the session. -->
+        <div class="mem2-search mem2-mode" role="group" data-i18n-aria-label="memory.modeGroup" aria-label="Search mode">
+          <button type="button" class="mem2-mode-btn" id="mem2ModeSem" onclick="LaRuche.Memory.setSearchMode('semantic', true)" aria-pressed="true" data-i18n-title="memory.searchSemanticTitle" title="Semantic search"><span data-i18n="memory.modeSemantic">By meaning</span></button>
+          <button type="button" class="mem2-mode-btn" id="mem2ModeExact" onclick="LaRuche.Memory.setSearchMode('exact', true)" aria-pressed="false" data-i18n-title="memory.searchExactTitle" title="Exact content search"><span data-i18n="memory.modeExact">Exact words</span></button>
+          <span class="mem2-mode-hint" id="mem2ModeHint" aria-live="polite"></span>
         </div>
         <div class="mem2-search" style="display:flex; gap:5px; margin-top:4px;">
           <button class="mem2-tbtn" id="mem2EditMode" onclick="LaRuche.Memory.toggleEditMode()" data-i18n-title="mem.tipEditMode" title="Enable drag-and-drop folder moving" style="flex:1;" data-i18n="mem.editMode">Edit mode</button>

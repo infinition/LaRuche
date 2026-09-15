@@ -187,11 +187,15 @@ LaRuche.Memory = (function(){
   var view = 'tree';     // 'tree' (document) | 'graph'
   var searchTimer = null;
   var exactMode = false; // false = semantic search (/search) ; true = exact content (/grep)
+  // Did the user pick a mode by hand this session? Until then the mode follows
+  // the embedding service: by meaning when it answers, exact words otherwise.
+  var searchModeManuel = false;
   var editMode = false;  // edit mode: draggable nodes (reparent) + create root
   var springTimer = null;// spring-loaded: auto-open timer on hover during a drag
   var springId = null;   // node currently waiting for auto-open
 
   function init() {
+    setSearchMode('exact', false); // until the embedding state says by meaning is possible
     var input = document.getElementById('mem2Search');
     if(input) input.addEventListener('input', function(){
       clearTimeout(searchTimer);
@@ -204,23 +208,47 @@ LaRuche.Memory = (function(){
   // dispatch based on the current mode (semantic vs exact content)
   function runSearch(q){ exactMode ? doGrep(q) : doSearch(q); }
 
-  // toggle semantic <-> exact; relaunches the search if a query is in progress
-  function toggleExact(){
-    exactMode = !exactMode;
-    var btn = document.getElementById('mem2SearchExact');
+  // Sets the search mode ('semantic' | 'exact'). `manuel`: the user clicked, so
+  // the automatic choice from the service state stops overriding it. Relaunches
+  // the search if a query is in progress.
+  function setSearchMode(mode, manuel){
+    var exact = mode === 'exact';
+    if(manuel) searchModeManuel = true;
+    var change = exact !== exactMode;
+    exactMode = exact;
+    var bSem = document.getElementById('mem2ModeSem'), bEx = document.getElementById('mem2ModeExact');
+    if(bSem) bSem.setAttribute('aria-pressed', exact ? 'false' : 'true');
+    if(bEx) bEx.setAttribute('aria-pressed', exact ? 'true' : 'false');
     var input = document.getElementById('mem2Search');
-    if(btn){
-      btn.textContent = exactMode ? '🔍' : '≈';
-      btn.style.color = exactMode ? 'var(--amber)' : 'var(--text-muted)';
-      btn.style.borderColor = exactMode ? 'var(--amber)' : 'var(--border)';
-      btn.title = exactMode
-        ? LaRuche.i18n.t('memory.searchExactTitle')
-        : LaRuche.i18n.t('memory.searchSemanticTitle');
-    }
     if(input){
       input.placeholder = exactMode ? LaRuche.i18n.t('memory.searchExactPlaceholder') : LaRuche.i18n.t('memory.searchPlaceholder');
       var q = input.value.trim();
-      if(q) runSearch(q); else refreshTree();
+      if(change && q) runSearch(q);
+    }
+    updateSearchModeHint();
+  }
+  function toggleExact(){ setSearchMode(exactMode ? 'semantic' : 'exact', true); }
+
+  // Follows the embedding state: semantic available only when the service
+  // answers. Without a manual choice, the mode switches accordingly; with one,
+  // only the hint changes.
+  function syncSearchMode(){
+    var dispo = !!(embedState && embedState.supporte !== false && embedState.phase !== 'sans_embedder' && embedState.moteur === 'pret');
+    var bSem = document.getElementById('mem2ModeSem');
+    if(bSem) bSem.classList.toggle('unavailable', !dispo);
+    if(!searchModeManuel){
+      var voulu = dispo ? 'semantic' : 'exact';
+      if((voulu === 'exact') !== exactMode) setSearchMode(voulu, false); else updateSearchModeHint();
+    } else updateSearchModeHint();
+  }
+  function updateSearchModeHint(){
+    var el = document.getElementById('mem2ModeHint'); if(!el) return;
+    var t = LaRuche.i18n.t;
+    var dispo = !!(embedState && embedState.supporte !== false && embedState.phase !== 'sans_embedder' && embedState.moteur === 'pret');
+    if(exactMode){
+      el.textContent = dispo ? t('memory.modeHintExact') : (embedState && embedState.phase === 'sans_embedder' ? t('memory.modeHintNoModel') : t('memory.modeHintEngineDown'));
+    } else {
+      el.textContent = dispo ? t('memory.modeHintSemantic') : t('memory.modeHintSemanticUnavailable');
     }
   }
 
@@ -250,6 +278,7 @@ LaRuche.Memory = (function(){
   function enter() {
     setView('tree');
     if(!loaded) loadTree(); else renderTree();
+    loadEmbeddings(true); // one real probe of the service when the page opens
     marquerMemoireVue();  // seen: the deliveries stop counting, the proposals do not
     refreshProposals();
     if(!memPollTimer) memPollTimer = LaRuche.Poll.every(function(){
@@ -261,6 +290,7 @@ LaRuche.Memory = (function(){
   }
   function leave() {
     if(memPollTimer) { LaRuche.Poll.stop(memPollTimer); memPollTimer = null; }
+    stopEmbedTicker();
   }
 
   function esc(t){ return LaRuche.Utils.esc(t); }
@@ -305,6 +335,187 @@ LaRuche.Memory = (function(){
   }
 
   function refreshTree() { renderTree(); }
+
+  /* ── Embeddings state ──────────────────────────────────────────────
+   * Two facts, never merged: how much of the memory carries a vector for the
+   * CURRENT model (counted in the base, never guessed), and whether the
+   * embedding service answers right now (a fully vectorized memory with a
+   * stopped server cannot embed a new question). Fed by the SystemStatus
+   * events the console already polls, plus one fetch when the page opens
+   * (with a real probe of the service if the last contact is old). */
+  var embedState = null;
+  var embedTicker = null;
+  var embedDetailOpen = false;
+
+  function fmtDuree(s){
+    s = Math.max(0, Math.round(s));
+    if(s < 60) return LaRuche.i18n.t('memory.embedSecs', {n:s});
+    if(s < 3600) return LaRuche.i18n.t('memory.embedMins', {n:Math.ceil(s/60)});
+    return LaRuche.i18n.t('memory.embedHours', {n:(s/3600).toFixed(1)});
+  }
+
+  function loadEmbeddings(sonder){
+    fetch(LaRuche.API.base+'/api/memory/embeddings'+(sonder?'?sonder=1':''), {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){ renderEmbeddings(d); })
+      .catch(function(){});
+  }
+
+  // Event payload = the same state the endpoint returns (minus the error list,
+  // which only the detail pane needs and which is fetched on demand).
+  function onEmbeddingsEvent(pl){
+    // Engine phase changes arrive as a composed `embeddings` event too.
+    if(!pl || pl.status !== 'embeddings') return;
+    var prev = embedState || {};
+    pl.supporte = true;
+    pl.erreurs = prev.erreurs; // keep what the last fetch gave
+    renderEmbeddings(pl);
+    if(embedDetailOpen && pl.phase === 'erreurs' && prev.phase !== 'erreurs') loadEmbeddings(false);
+  }
+
+  function renderEmbeddings(d){
+    var box = document.getElementById('mem2Embed'); if(!box) return;
+    if(!d || d.supporte === false){ box.hidden = true; embedState = null; stopEmbedTicker(); syncSearchMode(); return; }
+    embedState = d;
+    box.hidden = false;
+    var t = LaRuche.i18n.t;
+    var pct = d.couverture_pct != null ? d.couverture_pct : 0;
+    var couv = t('memory.embedCoverage', {n:d.vectorises||0, total:d.eligibles||0, pct:pct});
+    var txt = '', sub = '', dot = 'idle', action = null, active = false;
+    var now = Math.floor(Date.now()/1000);
+    switch(d.phase){
+      case 'sans_embedder':
+        txt = t('memory.embedKeywordOnly'); sub = t('memory.embedNoModel'); dot = 'off'; break;
+      case 'vide':
+        txt = t('memory.embedNothing'); dot = d.moteur === 'pret' ? 'ok' : (d.moteur === 'indisponible' ? 'err' : 'idle');
+        sub = engineLine(d); break;
+      case 'en_cours':
+        txt = t('memory.embedWorking')+' · '+couv; dot = 'work'; active = true;
+        if(d.moteur_local && d.moteur_local.phase !== 'pret') { dot = 'idle'; active = false; sub = engineLine(d); break; }
+        sub = d.restant_estime_s != null ? t('memory.embedRemaining', {d:fmtDuree(d.restant_estime_s)}) : t('memory.embedMeasuring');
+        break;
+      case 'indisponible':
+        var ml = d.moteur_local;
+        if(ml && (ml.phase === 'demarrage' || ml.phase === 'chargement')){
+          // The engine is coming up: not an outage, a wait.
+          txt = engineLine(d); dot = 'work'; active = false; sub = couv; break;
+        }
+        txt = t('memory.embedUnavailable'); dot = 'err'; action = t('memory.embedRetry');
+        var dans = d.prochaine_tentative_ts ? Math.max(0, d.prochaine_tentative_ts - now) : null;
+        sub = couv + (dans == null ? '' : ' · '+(dans > 0 ? t('memory.embedRetryIn', {d:fmtDuree(dans)}) : t('memory.embedRetryNow')));
+        if(ml && ml.phase === 'erreur') sub = engineLine(d) + ' · ' + couv;
+        break;
+      case 'erreurs':
+        txt = couv+' · '+t('memory.embedRefused', {n:d.en_erreur||0}); dot = 'warn'; action = t('memory.embedRetry');
+        sub = engineLine(d); break;
+      case 'arrete':
+        txt = t('memory.embedStopped'); dot = 'off'; sub = couv; break;
+      default: // a_jour
+        txt = couv; dot = d.moteur === 'pret' ? 'ok' : (d.moteur === 'indisponible' ? 'err' : 'idle');
+        sub = engineLine(d);
+        if(d.moteur === 'indisponible') action = t('memory.embedRetry');
+    }
+    syncSearchMode();
+    var dotEl = document.getElementById('mem2EmbedDot');
+    if(dotEl) dotEl.className = 'mem2-embed-dot '+dot;
+    var txtEl = document.getElementById('mem2EmbedText'); if(txtEl) txtEl.textContent = txt;
+    var subEl = document.getElementById('mem2EmbedSub'); if(subEl){ subEl.textContent = sub; subEl.hidden = !sub; }
+    var bar = document.getElementById('mem2EmbedBar');
+    var fill = document.getElementById('mem2EmbedFill');
+    if(bar && fill){
+      var showBar = d.phase !== 'sans_embedder' && d.phase !== 'vide' && (d.eligibles||0) > 0;
+      bar.hidden = !showBar;
+      bar.classList.toggle('active', active);
+      bar.classList.toggle('err', d.phase === 'indisponible');
+      bar.setAttribute('aria-valuenow', String(pct));
+      bar.setAttribute('aria-valuetext', couv);
+      fill.style.width = pct+'%';
+    }
+    var btn = document.getElementById('mem2EmbedAction');
+    if(btn){ btn.hidden = !action; if(action) btn.textContent = action; }
+    if(d.phase === 'indisponible' && d.prochaine_tentative_ts) startEmbedTicker(); else stopEmbedTicker();
+    if(embedDetailOpen) renderEmbedDetail();
+  }
+
+  // The service line: describes the effect for the user, never a raw error.
+  // On the shipped engine, its phase says what is happening (starting,
+  // loading, failed with a named cause) instead of "not responding".
+  function engineLine(d){
+    var t = LaRuche.i18n.t;
+    var m = d.moteur_local;
+    if(m && d.moteur !== 'pret'){
+      switch(m.phase){
+        case 'demarrage': return t('memory.embedLocalStarting');
+        case 'chargement': return t('memory.embedLocalLoading');
+        case 'crash': return t('memory.embedLocalCrash');
+        case 'erreur': return t('memory.embedLocalError', {cause: localCause(m.cause)});
+        case 'arrete': return d.moteur_local_arret_manuel ? t('memory.embedLocalStoppedByUser') : t('memory.embedLocalStopped');
+      }
+    }
+    if(d.moteur === 'pret') return t('memory.embedSemanticOn');
+    if(d.moteur === 'indisponible') return t('memory.embedEngineDown');
+    return t('memory.embedEngineUnknown');
+  }
+  function localCause(c){
+    var t = LaRuche.i18n.t;
+    var k = {moteur_introuvable:'local.causeEngineMissing', modele_introuvable:'local.causeModelMissing', port_occupe:'local.causePort',
+             memoire_insuffisante:'local.causeMemory', modele_incompatible:'local.causeIncompatible', delai:'local.causeTimeout',
+             argument_invalide:'local.causeArgs', crash_repete:'local.causeCrash'}[c];
+    return k ? t(k) : t('local.causeOther');
+  }
+
+  function startEmbedTicker(){
+    if(embedTicker) return;
+    embedTicker = LaRuche.Poll.every(function(){ if(embedState) renderEmbeddings(embedState); }, 1000);
+  }
+  function stopEmbedTicker(){ if(embedTicker){ LaRuche.Poll.stop(embedTicker); embedTicker = null; } }
+
+  function toggleEmbeddingsDetail(){
+    embedDetailOpen = !embedDetailOpen;
+    var b = document.getElementById('mem2EmbedInfo'); if(b) b.setAttribute('aria-expanded', embedDetailOpen ? 'true' : 'false');
+    var p = document.getElementById('mem2EmbedDetail'); if(p) p.hidden = !embedDetailOpen;
+    if(embedDetailOpen){ renderEmbedDetail(); loadEmbeddings(false); }
+  }
+
+  function renderEmbedDetail(){
+    var p = document.getElementById('mem2EmbedDetail'); if(!p || !embedState) return;
+    var d = embedState, t = LaRuche.i18n.t;
+    var rows = [];
+    function row(k, v){ if(v == null || v === '') return; rows.push('<div class="mem2-embed-kv"><span>'+esc(t(k))+'</span><span>'+esc(String(v))+'</span></div>'); }
+    row('memory.embedDetailModel', d.modele || '—');
+    row('memory.embedDetailEngine', d.moteur === 'pret' ? t('memory.embedDetailReady') : (d.moteur === 'indisponible' ? t('memory.embedDetailDown') : t('memory.embedDetailUnknown')));
+    if(d.moteur_detail) row('memory.embedDetailError', d.moteur_detail);
+    if(d.moteur_verifie_ts) row('memory.embedDetailChecked', LaRuche.Utils.fmtTime(new Date(d.moteur_verifie_ts*1000)));
+    row('memory.embedDetailPending', d.en_attente);
+    row('memory.embedDetailRefusedCount', d.en_erreur);
+    if(d.projections_total != null) row('memory.embedDetailProjections', (d.projections_vectorisees||0)+' / '+d.projections_total);
+    if(d.debit_par_s) row('memory.embedDetailRate', d.debit_par_s.toFixed(2)+' /s');
+    if(d.echecs_consecutifs) row('memory.embedDetailFailures', d.echecs_consecutifs);
+    row('memory.embedDetailIdentity', d.identite || '—');
+    var html = rows.join('');
+    if(d.erreurs && d.erreurs.length){
+      html += '<div class="mem2-embed-errs"><div class="mem2-embed-errs-t">'+esc(t('memory.embedDetailRefusedList'))+'</div>';
+      d.erreurs.forEach(function(e){
+        html += '<div class="mem2-embed-err"><code>'+esc(e.node_id||'')+'</code> '+esc(e.extrait||'')+'<br><span>'+esc(e.erreur||'')+'</span></div>';
+      });
+      html += '</div>';
+    }
+    p.innerHTML = html;
+  }
+
+  function resumeEmbeddings(){
+    var btn = document.getElementById('mem2EmbedAction'); if(btn) btn.disabled = true;
+    fetch(LaRuche.API.base+'/api/memory/embeddings/reprendre', {method:'POST'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(d && d.ok){
+          LaRuche.Toast.show(d.moteur === 'pret' ? LaRuche.i18n.t('memory.embedResumed') : LaRuche.i18n.t('memory.embedStillDown'), d.moteur === 'pret' ? 'ok' : 'err');
+        } else if(d && d.error){ LaRuche.Toast.show(d.error, 'err'); }
+        loadEmbeddings(false);
+      })
+      .catch(function(e){ LaRuche.Toast.show(String(e), 'err'); })
+      .then(function(){ if(btn) btn.disabled = false; });
+  }
 
   function loadStats() {
     fetch(LaRuche.API.base+'/api/memory/stats').then(function(r){return r.json();}).then(function(d){
@@ -2119,7 +2330,9 @@ LaRuche.Memory = (function(){
     emptyTrash:emptyTrash, resyncSkills:resyncSkills,
     createSubnode:createSubnode, moveItem:moveItem,
     toggleEditMode:toggleEditMode, createRoot:createRoot,
-    toggleExact:toggleExact,
+    toggleExact:toggleExact, setSearchMode:setSearchMode,
+    onEmbeddingsEvent:onEmbeddingsEvent, resumeEmbeddings:resumeEmbeddings,
+    toggleEmbeddingsDetail:toggleEmbeddingsDetail, loadEmbeddings:loadEmbeddings,
     refreshProposals:refreshProposals, startProposalsPoll:startProposalsPoll,
     approveProposal:approveProposal, rejectProposal:rejectProposal, applySafeProposals:applySafeProposals
   };
