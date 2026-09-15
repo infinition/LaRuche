@@ -2775,6 +2775,10 @@
     "en": "Local engine stopped by you: keyword search only until you start it again (Settings → Models).",
     "fr": "Moteur local arrêté par vous : recherche par mots uniquement jusqu'à son redémarrage (Paramètres → Modèles)."
   },
+  "memory.embedDownloading": {
+    "en": "Downloading the embedding model ({p})…",
+    "fr": "Téléchargement du modèle d'embeddings ({p})…"
+  },
   "missions.btnCancel": {
     "en": "Cancel",
     "fr": "Annuler"
@@ -5907,6 +5911,10 @@
     "en": "Runs the GGUF chat models of the models folder with the engine LaRuche starts and stops itself. No address, no key. Models are managed in",
     "fr": "Exécute les modèles de chat GGUF du dossier des modèles avec le moteur que LaRuche démarre et arrête elle-même. Ni adresse, ni clé. Les modèles se gèrent dans"
   },
+  "settings.localEngineChatState": {
+    "en": "Chat engine",
+    "fr": "Moteur de chat"
+  },
   "local.loading": {
     "en": "Reading the models folder…",
     "fr": "Lecture du dossier des modèles…"
@@ -6654,5 +6662,21 @@
   "local.recoNote": {
     "en": "Budget ≈ {b} GB for weights + cache, after what the system keeps. Speed depends on the hardware; these are estimates, not guarantees. French and multilingual use: Qwen3 and Gemma 3 handle it well.",
     "fr": "Budget ≈ {b} Go pour poids + cache, une fois déduit ce que le système garde. La vitesse dépend du matériel ; ce sont des estimations, pas des garanties. Usage en français et multilingue : Qwen3 et Gemma 3 s'en sortent bien."
+  },
+  "local.tools": {
+    "en": "Tool calls",
+    "fr": "Appels d'outils"
+  },
+  "local.toolsOk": {
+    "en": "supported (catalog)",
+    "fr": "pris en charge (catalogue)"
+  },
+  "local.toolsNo": {
+    "en": "not expected from this model",
+    "fr": "non attendus de ce modèle"
+  },
+  "local.toolsUnverified": {
+    "en": "not verified for this file",
+    "fr": "non vérifiés pour ce fichier"
   }
 }

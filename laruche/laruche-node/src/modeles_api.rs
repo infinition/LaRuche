@@ -394,6 +394,7 @@ async fn configs_pour(state: &Arc<AppState>, m: &laruche_local::Modele) -> (laru
             dims: None,
             empreinte: None,
             calibration: None,
+            variante: None,
         };
         let defaut = crate::embeddings_config::config_moteur_embeddings(&cfg).unwrap();
         let effectif = crate::embeddings_config::config_moteur_embeddings_de(state.moteur_local.foyer(), &cfg).unwrap();
@@ -510,6 +511,7 @@ pub(crate) async fn api_reglages_set(
     // Apply to a running engine holding this file.
     let mut redemarre = false;
     let mut differe = false;
+    let mut reconstruction = false;
     for role in [Role::Chat, Role::Embeddings] {
         let Some(c) = state.moteur_local.config(role).await else { continue };
         if c.modele != m.chemin {
@@ -524,11 +526,22 @@ pub(crate) async fn api_reglages_set(
         let nouvelle = match role {
             Role::Chat => crate::moteur_local_api::config_chat_pour(&state, &m),
             Role::Embeddings => {
+                // Re-applied through the embeddings setting itself: a pooling
+                // change is a change of vector space, and only that path
+                // knows to isolate the old vectors and rebuild.
                 let cfg = crate::embeddings_config::effective_de(&state).await.0;
-                match crate::embeddings_config::config_moteur_embeddings_de(state.moteur_local.foyer(), &cfg) {
-                    Some(c) => c,
-                    None => continue,
+                if cfg.est_local() {
+                    let corps = crate::embeddings_config::CorpsConfig {
+                        mode: crate::embeddings_config::MODE_LOCAL.into(),
+                        url: String::new(),
+                        model: cfg.model.clone(),
+                    };
+                    if let Ok(r) = crate::embeddings_config::appliquer(&state, corps).await {
+                        redemarre = true;
+                        reconstruction = r["reconstruction"].as_bool().unwrap_or(false);
+                    }
                 }
+                continue;
             }
         };
         if nouvelle != c {
@@ -536,7 +549,7 @@ pub(crate) async fn api_reglages_set(
             redemarre = true;
         }
     }
-    Ok(Json(serde_json::json!({ "ok": true, "redemarre": redemarre, "differe": differe })))
+    Ok(Json(serde_json::json!({ "ok": true, "redemarre": redemarre, "differe": differe, "reconstruction": reconstruction })))
 }
 
 // ── Vision projector verification ─────────────────────────────────────
@@ -598,6 +611,7 @@ pub(crate) fn materiel(state: &AppState) -> serde_json::Value {
     let mut sys = sysinfo::System::new();
     sys.refresh_memory();
     let ram = sys.total_memory();
+    let ram_libre = sys.available_memory();
     let binaire = state.moteur_local.binaire();
     let mut vram: Option<u64> = None;
     let mut gpu: Option<String> = None;
@@ -623,6 +637,7 @@ pub(crate) fn materiel(state: &AppState) -> serde_json::Value {
     }
     serde_json::json!({
         "ram": ram,
+        "ram_libre": ram_libre,
         "vram": vram,
         "gpu": gpu,
         "arch": std::env::consts::ARCH,
@@ -641,17 +656,22 @@ pub(crate) fn materiel(state: &AppState) -> serde_json::Value {
 pub(crate) async fn api_recommandations(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
     let m = materiel(&state);
     let ram = m["ram"].as_u64().unwrap_or(0);
+    let ram_libre = m["ram_libre"].as_u64().unwrap_or(ram);
     let vram = m["vram"].as_u64();
     let acceleration = m["acceleration"].as_bool().unwrap_or(false);
-    // Budget in GiB: unified memory (Apple) or RAM for CPU runs, less 4 GiB
-    // for the system and LaRuche itself; a discrete GPU adds nothing beyond
-    // its own memory for the weights.
+    // Budget in GiB: what is FREE now (the system, the browser and LaRuche's
+    // other engines already take their share), capped by the GPU's memory
+    // when the engine offloads to a discrete card; unified memory (Apple) is
+    // the same pool as the RAM. Minus a 1.5 GiB margin.
     let gio = |o: u64| o as f64 / (1024.0 * 1024.0 * 1024.0);
-    let budget = if acceleration && vram.map(|v| v < ram).unwrap_or(false) {
-        gio(vram.unwrap_or(0))
-    } else {
-        (gio(ram) - 4.0).max(0.0)
-    };
+    let mut budget = (gio(ram_libre) - 1.5).max(0.0);
+    if acceleration {
+        if let Some(v) = vram {
+            if v < ram {
+                budget = budget.min(gio(v));
+            }
+        }
+    }
     let presents: Vec<String> = state.modeles_locaux.liste().iter().map(|x| x.fichier.clone()).collect();
     let chat: Vec<serde_json::Value> = laruche_local::catalogue::CATALOGUE
         .iter()
@@ -729,7 +749,7 @@ pub(crate) async fn api_activer_embeddings_recommande(
     let id = match state.telechargements.ajouter(r) {
         Ok(id) => id,
         // Already queued (a second click): follow that task instead.
-        Err(e) if e.to_string().contains("already downloading") => laruche_local::modeles::identifiant(&chemin),
+        Err(e) if e.to_string().contains("already downloading") => state.modeles_locaux.identifiant(&chemin),
         Err(e) => return Err(erreur(StatusCode::CONFLICT, e)),
     };
     let id_suivi = id.clone();

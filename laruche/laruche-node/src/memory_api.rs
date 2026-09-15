@@ -122,6 +122,17 @@ pub(crate) async fn composer_etat_embeddings(state: &Arc<AppState>, etat: &laruc
         }
         out["moteur_local"] = serde_json::to_value(moteur).unwrap_or_default();
         out["moteur_local_arret_manuel"] = serde_json::json!(state.moteur_local.est_arrete_manuellement(laruche_local::Role::Embeddings));
+        // The chosen file is still being downloaded (first start, one click):
+        // the page says so, with real bytes, instead of "engine failed".
+        let nom = std::path::Path::new(cfg.model.trim())
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if let Some(t) = state.telechargements.liste().into_iter().find(|t| {
+            t.nom == nom && matches!(t.etat, laruche_local::EtatTache::EnAttente | laruche_local::EtatTache::EnCours | laruche_local::EtatTache::Verification)
+        }) {
+            out["telechargement"] = serde_json::json!({ "recu": t.recu, "total": t.total, "etat": t.etat });
+        }
     }
     out["mode"] = serde_json::json!(cfg.mode);
     out

@@ -108,8 +108,29 @@ fn now() -> i64 {
 }
 
 /// A catalog id from a path: stable across scans, short, safe in URLs.
+/// Prefer [`identifiant_dans`], which keeps the id of a file inside the
+/// models folder stable when the whole profile moves.
 pub fn identifiant(chemin: &Path) -> String {
-    let h = blake3::hash(chemin.to_string_lossy().as_bytes()).to_hex();
+    identifiant_de_cle(chemin, &chemin.to_string_lossy())
+}
+
+/// The id of `chemin` for the profile at `foyer`: a file inside
+/// `<foyer>/models` is keyed by its name (the profile can move, the id
+/// stays); a referenced file elsewhere is keyed by its absolute path.
+pub fn identifiant_dans(foyer: &Path, chemin: &Path) -> String {
+    let racine = foyer.join("models");
+    let cle = match chemin.strip_prefix(&racine) {
+        Ok(rel) => format!("models/{}", rel.to_string_lossy()),
+        Err(_) => match (racine.canonicalize(), chemin.canonicalize()) {
+            (Ok(r), Ok(c)) if c.starts_with(&r) => format!("models/{}", c.strip_prefix(&r).unwrap().to_string_lossy()),
+            _ => chemin.to_string_lossy().into_owned(),
+        },
+    };
+    identifiant_de_cle(chemin, &cle)
+}
+
+fn identifiant_de_cle(chemin: &Path, cle: &str) -> String {
+    let h = blake3::hash(cle.as_bytes()).to_hex();
     let stem = chemin
         .file_stem()
         .map(|s| s.to_string_lossy().to_lowercase())
@@ -167,6 +188,12 @@ impl DossierModeles {
 
     pub fn racine(&self) -> &Path {
         &self.racine
+    }
+
+    /// The catalog id of a path, stable when the profile moves.
+    pub fn identifiant(&self, chemin: &Path) -> String {
+        let foyer = self.racine.parent().unwrap_or(&self.racine);
+        identifiant_dans(foyer, chemin)
     }
 
     fn enregistrer_catalogue(&self) {
@@ -255,7 +282,7 @@ impl DossierModeles {
         let mut out: Vec<Modele> = Vec::new();
         let maintenant = now();
         for (chemin, externe) in chemins {
-            let id = identifiant(&chemin);
+            let id = self.identifiant(&chemin);
             let notes = self.catalogue.read().unwrap().entrees.get(&id).cloned().unwrap_or_default();
             let fichier = chemin.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
             let meta_fs = match std::fs::metadata(&chemin) {
@@ -402,7 +429,7 @@ impl DossierModeles {
         } else {
             source.to_path_buf()
         };
-        let id = identifiant(&destination);
+        let id = self.identifiant(&destination);
         self.modifier_notes(&id, |n| {
             n.ajoute_ts = Some(now());
             if !copier {
@@ -561,5 +588,11 @@ mod tests {
         assert!(a.starts_with("nomic-embed-v1-5-"));
         assert_eq!(a, identifiant(Path::new("/x/Nomic Embed v1.5.gguf")));
         assert_ne!(a, identifiant(Path::new("/y/Nomic Embed v1.5.gguf")));
+        // Inside the folder: the same id whatever the profile's location.
+        let ici = identifiant_dans(Path::new("/foyer A"), Path::new("/foyer A/models/m.gguf"));
+        let la = identifiant_dans(Path::new("/foyer B"), Path::new("/foyer B/models/m.gguf"));
+        assert_eq!(ici, la);
+        // Outside: the absolute path counts.
+        assert_ne!(identifiant_dans(Path::new("/foyer A"), Path::new("/ailleurs/m.gguf")), ici);
     }
 }

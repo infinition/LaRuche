@@ -55,6 +55,10 @@ pub(crate) struct EmbeddingsConfig {
     /// Where this model puts noise and paraphrase (measured at configuration).
     #[serde(default)]
     pub calibration: Option<Calibration>,
+    /// Parameters that change the vectors themselves (the pooling of a local
+    /// model): part of the identity, so changing them rebuilds.
+    #[serde(default)]
+    pub variante: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -100,10 +104,26 @@ impl EmbeddingsConfig {
                     id.push(':');
                     id.push_str(e);
                 }
+                if let Some(v) = &self.variante {
+                    id.push('@');
+                    id.push_str(v);
+                }
                 id
             }
             None => HttpEmbedder::identite_provisoire(&nom),
         }
+    }
+
+    /// Re-reads what changes the vectors of a local model (pooling) from the
+    /// per-model settings, so a change there is a change of identity.
+    pub fn relire_variante(&mut self, foyer: &Path) {
+        if !self.est_local() {
+            self.variante = None;
+            return;
+        }
+        let id = laruche_local::modeles::identifiant_dans(foyer, Path::new(self.model.trim()));
+        let r = crate::reglages_moteur::pour(foyer, &id);
+        self.variante = r.pooling.as_ref().map(|p| format!("pooling={p}"));
     }
 
     /// A provisional configuration (dimension unknown: the service could not
@@ -120,6 +140,9 @@ impl EmbeddingsConfig {
         let Some(reste) = identite.strip_prefix(&prefixe) else {
             return false;
         };
+        // The variant suffix (`@pooling=...`) belongs to the settings, not to
+        // the learned facts: it is re-read from them.
+        let reste = reste.split('@').next().unwrap_or(reste);
         let mut parts = reste.splitn(2, ':');
         let Some(dims) = parts.next().and_then(|d| d.parse::<usize>().ok()) else {
             return false;
@@ -182,7 +205,7 @@ pub(crate) fn config_moteur_embeddings(cfg: &EmbeddingsConfig) -> Option<ConfigM
 /// over the defaults (the settings page edits them). `foyer`: LaRuche's data folder.
 pub(crate) fn config_moteur_embeddings_de(foyer: &Path, cfg: &EmbeddingsConfig) -> Option<ConfigMoteur> {
     let mut m = config_moteur_embeddings(cfg)?;
-    let id = laruche_local::modeles::identifiant(&m.modele);
+    let id = laruche_local::modeles::identifiant_dans(foyer, &m.modele);
     crate::reglages_moteur::appliquer(foyer, &id, &mut m);
     Some(m)
 }
@@ -222,6 +245,7 @@ fn depuis_environnement() -> Option<EmbeddingsConfig> {
         dims: None,
         empreinte: None,
         calibration: None,
+        variante: None,
     })
 }
 
@@ -233,6 +257,7 @@ fn par_defaut() -> EmbeddingsConfig {
         dims: None,
         empreinte: None,
         calibration: None,
+        variante: None,
     }
 }
 
@@ -242,6 +267,14 @@ fn par_defaut() -> EmbeddingsConfig {
 pub(crate) fn effective(
     persistee: Option<&EmbeddingsConfig>,
     resolu: Option<&EmbeddingsConfig>,
+) -> (EmbeddingsConfig, Source) {
+    effective_avec_foyer(persistee, resolu, None)
+}
+
+pub(crate) fn effective_avec_foyer(
+    persistee: Option<&EmbeddingsConfig>,
+    resolu: Option<&EmbeddingsConfig>,
+    foyer: Option<&Path>,
 ) -> (EmbeddingsConfig, Source) {
     let (mut cfg, source) = if let Some(p) = persistee {
         (p.clone(), Source::Reglage)
@@ -259,13 +292,16 @@ pub(crate) fn effective(
             }
         }
     }
+    if let Some(f) = foyer {
+        cfg.relire_variante(f);
+    }
     (cfg, source)
 }
 
 pub(crate) async fn effective_de(state: &AppState) -> (EmbeddingsConfig, Source) {
     let p = state.embeddings_config.read().await;
     let r = state.embeddings_resolu.read().await;
-    effective(p.as_ref(), r.as_ref())
+    effective_avec_foyer(p.as_ref(), r.as_ref(), Some(state.moteur_local.foyer()))
 }
 
 /// True when `ancienne` names the same model as `cfg` under an older or less
@@ -562,7 +598,7 @@ fn valider(corps: &CorpsConfig) -> Result<EmbeddingsConfig, String> {
         if !model.to_lowercase().ends_with(".gguf") {
             return Err("model must be a .gguf file".into());
         }
-        return Ok(EmbeddingsConfig { mode, url: String::new(), model, dims: None, empreinte: None, calibration: None });
+        return Ok(EmbeddingsConfig { mode, url: String::new(), model, dims: None, empreinte: None, calibration: None, variante: None });
     }
     if mode != MODE_AUCUN {
         if !(url.starts_with("http://") || url.starts_with("https://")) {
@@ -582,6 +618,7 @@ fn valider(corps: &CorpsConfig) -> Result<EmbeddingsConfig, String> {
         dims: None,
         empreinte: None,
         calibration: None,
+        variante: None,
     })
 }
 
@@ -649,6 +686,7 @@ pub(crate) async fn appliquer(
         ));
     };
     let mut cfg = valider(&corps).map_err(erreur_400)?;
+    cfg.relire_variante(state.moteur_local.foyer());
     let mut sonde_ok = false;
     let mut avertissement: Option<String> = None;
     if cfg.actif() {
@@ -780,6 +818,7 @@ mod tests {
             dims: None,
             empreinte: None,
             calibration: None,
+            variante: None,
         }
     }
 

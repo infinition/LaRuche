@@ -1168,9 +1168,10 @@ async fn main() -> Result<()> {
             // auto-detected. HttpEmbedder opens a circuit breaker when the server
             // is down, so a missing embedder costs ~nothing and recall degrades
             // to FTS5 while the vectorizer waits for it.
-            let (mut cfg_emb, source) = embeddings_config::effective(
+            let (mut cfg_emb, source) = embeddings_config::effective_avec_foyer(
                 persistent.embeddings.as_ref(),
                 persistent.embeddings_resolu.as_ref(),
+                Some(moteur_local.foyer()),
             );
             let ancienne_identite = laruche_memoire::SqliteBackend::identite_enregistree("memoire.db");
             let backend = Arc::new(match cfg_emb.embedder(&moteur_local) {

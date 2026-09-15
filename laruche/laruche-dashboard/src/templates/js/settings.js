@@ -1912,6 +1912,10 @@ LaRuche.Settings = (function(){
       var users = ((_localModels||{}).modeles||[]).filter(function(p){ return p.projecteur === m.id; }).map(function(p){ return p.nom; });
       row('local.projectorUsedBy', users.length ? users.join(', ') : t('local.projectorUnused'));
     }
+    if(m.role === 'chat'){
+      var cat = (((_localDl||{}).catalogue)||[]).find(function(e){ return e.fichier === m.fichier; });
+      row('local.tools', cat ? ((cat.capacites||[]).indexOf('outils') >= 0 ? t('local.toolsOk') : t('local.toolsNo')) : t('local.toolsUnverified'));
+    }
     if(usages.length) row('local.usedBy', usages.join(' · '));
     if(m.source_url) row('local.source', m.source_url);
     if(m.checksum) row('local.checksum', m.checksum_verifie ? t('local.checksumOk') : t('local.checksumUnverified'));
@@ -2214,7 +2218,8 @@ LaRuche.Settings = (function(){
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineSource')+'</span><span class="settings-value">'+esc(prov)+'</span></div>'+
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineVersion')+'</span><span class="settings-value" style="font-size:10px">'+esc(b.version||'?')+esc(pinned)+'</span></div>'+
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineDevices')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc((b.peripheriques||[]).join(' · ')||'—')+(b.acceleration ? '' : ' · '+t('settings.localCpuOnly'))+'</span></div>'+
-        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineEmbState')+'</span><span class="settings-value" id="localEngineEmbState">'+esc(localPhaseLabel(m.embeddings))+'</span></div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineEmbState')+'</span><span class="settings-value" id="localEngineEmbState">'+esc(localPhaseLabel(m.embeddings, m.ressources_embeddings))+'</span></div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineChatState')+'</span><span class="settings-value" id="localEngineChatState">'+esc(localPhaseLabel(m.chat, m.ressources_chat))+'</span></div>'+
         '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">'+
           '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localEngineAction(\'embeddings\',\'demarrer\')">'+t('settings.localEngineStart')+'</button>'+
           '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localEngineAction(\'embeddings\',\'arreter\')">'+t('settings.localEngineStop')+'</button>'+
@@ -2223,18 +2228,20 @@ LaRuche.Settings = (function(){
     }
     return html+'</div>';
   }
-  function localPhaseLabel(e){
+  function localPhaseLabel(e, res){
     var t = LaRuche.i18n.t;
     if(!e) return '—';
     var lbl = {arrete:t('local.phaseStopped'), demarrage:t('local.phaseStarting'), chargement:t('local.phaseLoading'), pret:t('local.phaseReady'), arret:t('local.phaseStopping'), erreur:t('local.phaseError'), crash:t('local.phaseCrash')}[e.phase] || e.phase;
     if(e.phase === 'pret' && e.port) lbl += ' · 127.0.0.1:'+e.port;
+    // Process alive and process busy are two facts: memory and CPU say the second.
+    if(e.phase === 'pret' && res && res.memoire_residente != null) lbl += ' · '+fmtOctets(res.memoire_residente)+' · '+Math.round(res.cpu_pct||0)+' % CPU';
     if(e.phase === 'erreur' && e.message) lbl += ' · '+e.message;
     if(e.phase === 'crash' && e.message) lbl += ' · '+e.message;
     return lbl;
   }
   function localEngineEvent(pl){
-    if(!pl || pl.role !== 'embeddings') return;
-    var el = document.getElementById('localEngineEmbState'); if(el) el.textContent = localPhaseLabel(pl);
+    if(!pl) return;
+    var el = document.getElementById(pl.role === 'chat' ? 'localEngineChatState' : 'localEngineEmbState'); if(el) el.textContent = localPhaseLabel(pl);
   }
   async function localEngineAction(role, action){
     var t = LaRuche.i18n.t;

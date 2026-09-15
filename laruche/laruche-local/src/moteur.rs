@@ -408,6 +408,26 @@ impl Gestionnaire {
         self.etats[&role].subscribe()
     }
 
+    /// What the engine process really uses right now: resident memory and CPU
+    /// share, from the OS. None when not running. "Ready" says the process
+    /// answers; this says whether it is actually working (or idle).
+    pub fn ressources(&self, role: Role) -> Option<serde_json::Value> {
+        use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+        let pid = self.etat(role).pid?;
+        let mut sys = System::new();
+        let p = Pid::from_u32(pid);
+        sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[p]), true, ProcessRefreshKind::everything());
+        // CPU usage needs two samples: a short second refresh.
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[p]), true, ProcessRefreshKind::everything());
+        let proc_ = sys.process(p)?;
+        Some(serde_json::json!({
+            "memoire_residente": proc_.memory(),
+            "cpu_pct": proc_.cpu_usage(),
+            "depuis_s": proc_.run_time(),
+        }))
+    }
+
     pub fn journal(&self, role: Role, n: usize) -> Vec<String> {
         self.journaux[&role].lock().map(|j| j.dernieres(n)).unwrap_or_default()
     }

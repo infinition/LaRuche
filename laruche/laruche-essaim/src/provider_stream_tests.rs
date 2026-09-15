@@ -144,3 +144,70 @@ async fn unfinished_tool_call_at_done_is_not_executable() {
         Some("stream_error")
     );
 }
+
+/// The "LaRuche local" provider: the essaim asks the resolver where the model
+/// is served, then streams from that address through the OpenAI adapter like
+/// any other provider. Simulated engine: a loopback fixture answering SSE.
+#[tokio::test]
+async fn laruche_local_resolves_then_streams_like_openai() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut buf = vec![0u8; 65536];
+        let n = socket.read(&mut buf).await.unwrap();
+        let req = String::from_utf8_lossy(&buf[..n]).to_string();
+        // The alias the resolver gave is the model the request names.
+        assert!(req.contains("\"model\":\"alias-fixture\""), "{req}");
+        let body = "data: {\"choices\":[{\"delta\":{\"content\":\"Bon\"}}]}\n\n\
+                    data: {\"choices\":[{\"delta\":{\"content\":\"jour\"},\"finish_reason\":\"stop\"}]}\n\n\
+                    data: [DONE]\n\n";
+        socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).as_bytes()).await.unwrap();
+        socket.write_all(body.as_bytes()).await.unwrap();
+        socket.shutdown().await.unwrap();
+    });
+    let base_pour_resolveur = base.clone();
+    crate::providers::set_resolveur_local(std::sync::Arc::new(move |d: crate::providers::DemandeLocale| {
+        let base = base_pour_resolveur.clone();
+        Box::pin(async move {
+            if d.modele == "inconnu" {
+                return Err(crate::providers::RefusLocal { status: 422, message: "unknown model".into() });
+            }
+            if d.avec_images {
+                return Err(crate::providers::RefusLocal { status: 400, message: "no vision projector".into() });
+            }
+            Ok(crate::providers::ServeurLocal { base, alias: "alias-fixture".into() })
+        })
+    }));
+    let messages = vec![serde_json::json!({"role":"user", "content":"salut"})];
+    let stream = crate::providers::provider_chat_stream(
+        crate::providers::PROVIDER_LARUCHE_LOCAL, "mon-modele", &messages, 0.0, 16, "", None, "", None,
+    )
+    .await
+    .unwrap();
+    let chunks = tokio::time::timeout(std::time::Duration::from_secs(5), stream.collect::<Vec<_>>()).await.unwrap();
+    server.await.unwrap();
+    let texte: String = chunks.iter().map(|c| c.text.clone()).collect();
+    assert_eq!(texte, "Bonjour");
+    assert!(chunks.last().map(|c| c.done).unwrap_or(false));
+    // A model the resolver does not know: a 422 the loop treats as final.
+    let err = crate::providers::provider_chat_stream(
+        crate::providers::PROVIDER_LARUCHE_LOCAL, "inconnu", &messages, 0.0, 16, "", None, "", None,
+    )
+    .await
+    .err()
+    .expect("refused");
+    let pe = err.downcast_ref::<crate::providers::ProviderError>().expect("typed");
+    assert_eq!(pe.status, 422);
+    // An image for a model without vision: a 400 the weather reads as an image refusal.
+    let avec_image = vec![serde_json::json!({"role":"user", "content":"vois", "attachments":[{"kind":"image","mime_type":"image/png","data":"AAAA"}]})];
+    let err = crate::providers::provider_chat_stream(
+        crate::providers::PROVIDER_LARUCHE_LOCAL, "mon-modele", &avec_image, 0.0, 16, "", None, "", None,
+    )
+    .await
+    .err()
+    .expect("refused");
+    let pe = err.downcast_ref::<crate::providers::ProviderError>().expect("typed");
+    assert_eq!(pe.status, 400);
+    assert!(pe.body.contains("no vision projector"));
+}

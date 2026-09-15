@@ -213,7 +213,7 @@ impl Telechargements {
             let Ok(r) = serde_json::from_str::<Reprise>(&texte) else { continue };
             let part = self.dossier.racine().join(format!("{}.part", r.nom));
             let recu = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
-            let id = crate::modeles::identifiant(&self.dossier.racine().join(&r.nom));
+            let id = self.dossier.identifiant(&self.dossier.racine().join(&r.nom));
             let etat = EtatTelechargement {
                 id: id.clone(),
                 nom: r.nom.clone(),
@@ -275,7 +275,7 @@ impl Telechargements {
         if destination.exists() {
             return Err(anyhow!("a file named {} already exists in the models folder", reprise.nom));
         }
-        let id = crate::modeles::identifiant(&destination);
+        let id = self.dossier.identifiant(&destination);
         {
             let mut taches = self.taches.lock().unwrap();
             if let Some(t) = taches.get(&id) {
@@ -384,7 +384,7 @@ impl Telechargements {
                     ceci.dossier.marquer_telechargement(&destination, false);
                     ceci.dossier.marquer_valide(&destination);
                     ceci.dossier.scanner();
-                    let mid = crate::modeles::identifiant(&destination);
+                    let mid = ceci.dossier.identifiant(&destination);
                     ceci.dossier.modifier_notes(&mid, |n| {
                         n.source_url = Some(url_affichable(&reprise.url));
                         n.checksum = reprise.sha256_attendu.clone().map(|s| format!("sha256:{s}"));

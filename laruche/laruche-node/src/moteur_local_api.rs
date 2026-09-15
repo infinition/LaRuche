@@ -207,11 +207,19 @@ fn resume_binaire(b: &Option<laruche_local::Binaire>) -> serde_json::Value {
 
 /// GET /api/local/moteur - the engine binary and both roles' states.
 pub(crate) async fn api_get(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
-    let m = &state.moteur_local;
+    let m = state.moteur_local.clone();
+    let (res_chat, res_emb) = tokio::task::spawn_blocking({
+        let m = m.clone();
+        move || (m.ressources(Role::Chat), m.ressources(Role::Embeddings))
+    })
+    .await
+    .unwrap_or((None, None));
     Json(serde_json::json!({
         "binaire": resume_binaire(&m.binaire()),
         "chat": m.etat(Role::Chat),
         "embeddings": m.etat(Role::Embeddings),
+        "ressources_chat": res_chat,
+        "ressources_embeddings": res_emb,
         "config_chat": m.config(Role::Chat).await,
         "config_embeddings": m.config(Role::Embeddings).await,
     }))

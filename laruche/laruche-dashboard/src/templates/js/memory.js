@@ -396,7 +396,7 @@ LaRuche.Memory = (function(){
         break;
       case 'indisponible':
         var ml = d.moteur_local;
-        if(ml && (ml.phase === 'demarrage' || ml.phase === 'chargement')){
+        if(d.telechargement || (ml && (ml.phase === 'demarrage' || ml.phase === 'chargement'))){
           // The engine is coming up: not an outage, a wait.
           txt = engineLine(d); dot = 'work'; active = false; sub = couv; break;
         }
@@ -443,6 +443,11 @@ LaRuche.Memory = (function(){
   function engineLine(d){
     var t = LaRuche.i18n.t;
     var m = d.moteur_local;
+    if(d.telechargement && d.moteur !== 'pret'){
+      var dl = d.telechargement;
+      var prog = dl.total ? Math.floor((dl.recu||0)*100/dl.total)+' %' : Math.round((dl.recu||0)/1048576)+' Mo';
+      return t('memory.embedDownloading', {p: prog});
+    }
     if(m && d.moteur !== 'pret'){
       switch(m.phase){
         case 'demarrage': return t('memory.embedLocalStarting');
