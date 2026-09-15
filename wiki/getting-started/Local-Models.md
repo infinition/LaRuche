@@ -23,7 +23,7 @@ in the list, never a replacement chosen for you.
 ## The built-in engine (LaRuche local)
 
 LaRuche ships `llama-server` from [llama.cpp](https://github.com/ggml-org/llama.cpp),
-pinned to one release (`b10809`, see `scripts/moteurs/llama.cpp.lock`, sha256 verified),
+pinned to one release (`b10988`, llama.cpp 0.4.1, see `scripts/moteurs/llama.cpp.lock`, sha256 verified),
 and drives it as a companion process:
 
 - **Where it comes from.** Next to the LaRuche executable (`moteurs/llama.cpp/<os-arch>/`
@@ -55,8 +55,10 @@ is honoured): name, size, quantization, architecture, context, dimensions, role 
 the file's header (chat, embeddings, vision projector), never guessed from the name, and
 the state (available, being copied, downloading, unusable, missing).
 
-- **Download** from the catalog (a short list known to work with the shipped engine;
-  size and sha256 come from Hugging Face and are verified) or from a direct URL (checked
+- **Download** from the catalog (popular models known to work with the shipped engine,
+  from Nomic Embed and BGE-M3 to Qwen3, Gemma 3 / 3n, Ornith 9B, GPT-OSS 20B and Mistral
+  Small; each entry offers its quantizations, Q4 to Q8, and the size is shown before you
+  pick; size and sha256 come from Hugging Face and are verified) or from a direct URL (checked
   to be a GGUF; authenticated only if you give a sha256). Downloads resume after an
   interruption or a restart, can be cancelled, and never overwrite a file.
 - **Import** a file already on the machine: copied into the folder (validated first)
@@ -85,6 +87,18 @@ the state (available, being copied, downloading, unusable, missing).
   `llama-server` as a plain argument list (address, port, model, key and log file are
   managed by LaRuche and refused). A memory estimate is shown, as an estimate.
   Generation settings (temperature...) are per request, in Settings > Generation.
+- **Latency between turns**: the chat engine is started with two slots and a unified KV
+  cache, and the prompt prefix is kept stable within a conversation (the tools given to
+  the model only grow at the tail of the list, the tool catalog and the skills catalog
+  do not change once shown), so `llama-server` reuses its cache: after the first turn,
+  only the new tail of the prompt is evaluated (measured on a 12k-token agent prompt:
+  about 400 tokens instead of 12 000). Side requests (memory consolidation, titles)
+  take the other slot and do not evict the conversation. A turn that brings a new tool
+  into the conversation re-reads the part of the prompt after the tool list, once
+  (measured: about 9 500 tokens instead of 12 300).
+- **Unload after idle** (Settings > Models & Providers > built-in engine): off by
+  default, the chat engine stays loaded; set a number of minutes to free the memory
+  when no conversation uses it (the next message reloads it, which takes a few seconds).
 
 ### Vision (mmproj)
 

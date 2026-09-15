@@ -5,7 +5,7 @@
 ### Ajout
 
 - Moteur llama.cpp livre et pilote par LaRuche (crate `laruche-local`) : release
-  epinglee b10809 et verifiee, un processus par role (chat, embeddings), demarrage a
+  epinglee b10988 (0.4.1) et verifiee, un processus par role (chat, embeddings), demarrage a
   la demande, verification avant « pret », redemarrages bornes, aucun orphelin, journaux
   plafonnes. Fournisseur « LaRuche local » sans adresse ni cle, integre au chemin
   OpenAI-compatible existant (streaming, annulation, outils, images).
@@ -14,7 +14,17 @@
   copie ou reference, detection des depots manuels, suppression sure, telechargements
   depuis un catalogue verifie (sha256 Hugging Face) ou une URL, reprise apres coupure,
   reglages du moteur par modele (simple, avance, expert), association et test des
-  projecteurs mmproj, recommandations selon la machine.
+  projecteurs mmproj, recommandations selon la machine (budget memoire et memoire
+  libre affichee). Catalogue grand public : Nomic, EmbeddingGemma, BGE-M3, Llama 3.2,
+  Phi-4 mini, Qwen3 4B/8B/14B/30B-A3B, Gemma 3n E2B/E4B, Gemma 3 4B/12B (vision),
+  Ornith 9B (vision), Qwen2.5-VL 7B, GPT-OSS 20B, Mistral Small 3.2 (vision), avec le
+  choix de la quantification (Q4/Q5/Q6/Q8) par entree.
+- Moteur de chat : dechargement optionnel apres inactivite (desactive par defaut,
+  Parametres > moteur integre) ; deux emplacements et cache KV unifie pour que les
+  requetes annexes (consolidation, titres) ne vident pas le cache de la conversation ;
+  liste d'outils, catalogue d'outils et catalogue de skills stables par conversation
+  pour que le prefixe du prompt reste en cache (un tour n'evalue que la fin du prompt :
+  environ 400 jetons au lieu de 12 000 mesures avec un modele local).
 - Memoire : etat reel des embeddings (couverture comptee en base, disponibilite du
   service), vectorisation continue et reprenable, choix du modele d'embeddings dans les
   parametres avec identite d'espace vectoriel fiable et calibration mesuree par modele,
