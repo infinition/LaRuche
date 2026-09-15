@@ -84,6 +84,7 @@ memoire-okf/
 # Le noeud copie ici juste avant l'empaquetage de la coque bureau.
 /laruche-bureau/bin/laruche-node
 /laruche-bureau/bin/laruche-node.exe
+/laruche-bureau/bin/moteurs/
 
 # Foyer d'avant le deplacement vers le dossier de donnees standard de l'OS.
 # Conserve le temps de verifier que la nouvelle ruche va bien, puis supprimable.
@@ -94,3 +95,4 @@ memoire-okf/
 
 # Verrou du foyer: PID du noeud qui l occupe.
 /laruche.lock
+/moteurs/

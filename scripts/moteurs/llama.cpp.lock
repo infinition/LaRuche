@@ -1,0 +1,13 @@
+# llama.cpp épinglé pour LaRuche. Une ligne par plateforme :
+#   <clé plateforme>  <asset de la release GitHub>  <sha256>
+# Release : https://github.com/ggml-org/llama.cpp/releases/tag/b10809
+# La clé plateforme est celle que le nœud calcule : <std::env::consts::OS>-<ARCH>
+# (macos-aarch64, macos-x86_64, linux-x86_64, windows-x86_64). Les variantes
+# accélérées optionnelles portent un suffixe et s'installent dans le dossier de
+# profil (<foyer>/moteurs/llama.cpp/), jamais dans la distribution par défaut.
+build b10809
+macos-aarch64        llama-b10809-bin-macos-arm64.tar.gz     7d692df9e1e386e62f1c12b843903218041e6cd74c9415aa39a7ed3176f9eaa2
+macos-x86_64         llama-b10809-bin-macos-x64.tar.gz       13b34aa8a5d87341a21065a83f54a8167e1aaa6fe0d66065de01632a1ed64be6
+linux-x86_64         llama-b10809-bin-ubuntu-x64.tar.gz      5e34434ddc6d03cd1584f403201aff0d4bd1a5793a72ff7e286532dfd1e4b941
+windows-x86_64       llama-b10809-bin-win-cpu-x64.zip        9df3158ed228a641a4b127942d7f459f24c9e13f04682659d05c00c80099b6b5
+windows-x86_64-vulkan llama-b10809-bin-win-vulkan-x64.zip    97e50b3ef0cdd2cb4d5afd446a9006b3496bee6c0d0ba7083d32f36075771870

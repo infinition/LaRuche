@@ -1,0 +1,24 @@
+[package]
+name = "laruche-local"
+version.workspace = true
+edition.workspace = true
+description = "Moteur local de LaRuche: llama.cpp livré et piloté, fichiers GGUF, téléchargements"
+license.workspace = true
+
+[dependencies]
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+reqwest = { workspace = true, features = ["stream"] }
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+blake3.workspace = true
+sysinfo.workspace = true
+futures-util = "0.3"
+sha2 = "0.10"
+
+[[bin]]
+name = "faux-llama-server"
+path = "src/bin/faux_llama_server.rs"

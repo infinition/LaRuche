@@ -14,6 +14,7 @@ members = [
     "laruche-compaction",
     "laruche-butinage",
     "laruche-evals",
+    "laruche-local",
     "outils/icones",
     "laruche-bureau",
 ]
@@ -41,6 +42,7 @@ default-members = [
     "laruche-compaction",
     "laruche-butinage",
     "laruche-evals",
+    "laruche-local",
     "laruche-bureau",
 ]
 
@@ -58,6 +60,7 @@ laruche-watchers = { path = "laruche-watchers" }
 laruche-events = { path = "laruche-events" }
 laruche-permissions = { path = "laruche-permissions" }
 laruche-compaction = { path = "laruche-compaction" }
+laruche-local = { path = "laruche-local" }
 # Async runtime
 tokio = { version = "1", features = ["full"] }
 # Serialization
