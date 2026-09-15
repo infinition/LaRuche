@@ -1215,6 +1215,15 @@ async fn openai_chat_stream(
         messages = openai_messages.len(),
         "openai-compatible request body"
     );
+    // Same switch as the refused-body dump: every body sent, to compare two
+    // consecutive turns byte for byte (prefix cache diagnosis).
+    if std::env::var("LARUCHE_DEBUG_PAYLOADS").as_deref() == Ok("1") {
+        let chemin = std::env::temp_dir().join(format!(
+            "laruche-corps-{}.json",
+            chrono::Utc::now().format("%Y%m%d-%H%M%S%.3f")
+        ));
+        let _ = std::fs::write(&chemin, &corps_brut);
+    }
     let mut response = req.body(corps_brut.clone()).send().await?;
 
     // Thinking mode on some OpenAI-compatible backends (deepseek) demands that the

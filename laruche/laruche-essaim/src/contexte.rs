@@ -9,7 +9,7 @@ use crate::evenements::{ApprovalReceiver, ChatEvent, SteerReceiver};
 use crate::session::Session;
 use anyhow::Result;
 use laruche_memoire::{MemoireCognitive, SearchOpts};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 fn tool_disabled(config: &EssaimConfig, name: &str) -> bool {
@@ -224,6 +224,54 @@ pub fn build_capability_index(registry: &AbeilleRegistry, exclude: &HashSet<&str
     out
 }
 
+/// The tools of a turn in a fixed order: the core in its declared order, then
+/// the retrieved ones in the order they were given. The retrieved list is
+/// append-only across a session (see `outils_session`), so this keeps the
+/// injected schemas and the "Available tools" text growing only at their tail;
+/// filtering in registry order (a map, its order arbitrary) used to insert a
+/// new tool in the middle and rewrite everything after it, which defeated the
+/// provider's prefix cache on every turn that learned a tool.
+fn ordonner_outils_session(
+    tools: Vec<serde_json::Value>,
+    relevant: &[String],
+) -> Vec<serde_json::Value> {
+    let mut par_nom: HashMap<String, serde_json::Value> = tools
+        .into_iter()
+        .filter_map(|t| {
+            let nom = tool_name(&t)?.to_string();
+            Some((nom, t))
+        })
+        .collect();
+    let mut out = Vec::with_capacity(SEMANTIC_CORE.len() + relevant.len());
+    for n in SEMANTIC_CORE.iter().copied().chain(relevant.iter().map(String::as_str)) {
+        if let Some(t) = par_nom.remove(n) {
+            out.push(t);
+        }
+    }
+    out
+}
+
+/// Names left out of the compact tool catalog. Normally the tools already
+/// detailed this turn (their signatures are above, no need to repeat the name).
+/// With a session-cumulative selection (`relevant_tools`), only the constant
+/// core is left out: a tool that joins the detailed list mid-session would
+/// otherwise vanish from the catalog line, and that one-line change sits in
+/// the middle of the system prompt, ahead of everything the prefix cache had
+/// kept. A few names repeated cost a handful of tokens; a rewritten prefix
+/// costs the whole prompt.
+pub fn exclus_du_catalogue<'a>(
+    tool_schema: &'a serde_json::Value,
+    config: &EssaimConfig,
+) -> HashSet<&'a str> {
+    if config.dynamic_tool_selection && config.relevant_tools.is_some() {
+        return SEMANTIC_CORE.iter().copied().collect();
+    }
+    tool_schema
+        .as_array()
+        .map(|a| a.iter().filter_map(|t| t["name"].as_str()).collect())
+        .unwrap_or_default()
+}
+
 pub fn schema_outils_pour_prompt(
     registry: &AbeilleRegistry,
     config: &EssaimConfig,
@@ -242,17 +290,7 @@ pub fn schema_outils_pour_prompt(
     // (from the cognitive map). For a "Hi" -> only the core. For "search the
     // web" -> core + web_*. Constant context cost, unlimited capabilities.
     if let Some(relevant) = &config.relevant_tools {
-        let keep: HashSet<&str> = SEMANTIC_CORE
-            .iter()
-            .copied()
-            .chain(relevant.iter().map(String::as_str))
-            .collect();
-        return serde_json::Value::Array(
-            tools
-                .into_iter()
-                .filter(|t| tool_name(t).map(|n| keep.contains(n)).unwrap_or(false))
-                .collect(),
-        );
+        return serde_json::Value::Array(ordonner_outils_session(tools, relevant));
     }
 
     if tools.len() <= config.tool_selection_limit {
@@ -724,6 +762,20 @@ pub async fn boucle_react_memoire_multimodal(
             abeilles_pertinentes.push(t);
         }
     }
+    // Append-only across the conversation: what this turn needs is ADDED to
+    // what earlier turns needed, never swapped for it. The tools section then
+    // only ever grows at its tail, and a prefix cache (llama.cpp's slot cache)
+    // keeps everything before the addition. Bounded so a long conversation
+    // does not drift back to the whole catalog.
+    const OUTILS_SESSION_MAX: usize = 24;
+    let mut cumul = session.outils_session.clone();
+    for t in abeilles_pertinentes {
+        if !cumul.contains(&t) && cumul.len() < OUTILS_SESSION_MAX {
+            cumul.push(t);
+        }
+    }
+    session.outils_session = cumul.clone();
+    let abeilles_pertinentes = cumul;
     {
         // Transparency (UI): the list actually injected = core + retrieved.
         let mut injectes: Vec<String> = SEMANTIC_CORE.iter().map(|s| s.to_string()).collect();
@@ -760,9 +812,13 @@ pub async fn boucle_react_memoire_multimodal(
     // Index of available skills (always present -> the model knows its full repertoire).
     // DYNAMIC skill catalog when the context is narrow (same condition as dynamic tool
     // selection): the semantic DB lists only the relevant skills + a pointer.
-    let dyn_skills =
-        cfg.dynamic_tool_selection || cfg.context_max_tokens <= cfg.dynamic_context_threshold;
+    let dyn_skills = (cfg.dynamic_tool_selection
+        || cfg.context_max_tokens <= cfg.dynamic_context_threshold)
+        && !session.catalogue_skills_montre;
     cfg.skills_index = construire_index_skills(&memoire, prompt_utilisateur, dyn_skills).await;
+    if cfg.skills_index.as_deref().is_some_and(|s| s.contains("\n- ")) {
+        session.catalogue_skills_montre = true;
+    }
 
     // Pre-retrieval -> trailing EPHEMERAL context (NOT in the system prompt:
     // keeps the prefix stable -> hot prefix cache).
@@ -1805,6 +1861,50 @@ pub(crate) fn yaml_frontmatter_field(markdown: &str, key: &str) -> Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn outil(nom: &str) -> serde_json::Value {
+        serde_json::json!({ "name": nom, "description": nom, "parameters": {} })
+    }
+
+    #[test]
+    fn les_outils_du_tour_gardent_l_ordre_coeur_puis_session() {
+        // Registry order is arbitrary: here reversed and interleaved on purpose.
+        let registre = vec![
+            outil("watcher_create"),
+            outil("file_write"),
+            outil(SEMANTIC_CORE[1]),
+            outil("cron_create"),
+            outil(SEMANTIC_CORE[0]),
+        ];
+        let session = vec!["file_write".to_string(), "cron_create".to_string()];
+        let noms = |v: Vec<serde_json::Value>| -> Vec<String> {
+            v.iter().map(|t| t["name"].as_str().unwrap().to_string()).collect()
+        };
+        let avant = noms(ordonner_outils_session(registre.clone(), &session));
+        assert_eq!(avant, [SEMANTIC_CORE[0], SEMANTIC_CORE[1], "file_write", "cron_create"]);
+        // A tool learned later lands at the tail, nothing before it moves.
+        let mut session2 = session.clone();
+        session2.push("watcher_create".into());
+        let apres = noms(ordonner_outils_session(registre, &session2));
+        assert_eq!(&apres[..avant.len()], &avant[..]);
+        assert_eq!(apres.last().map(String::as_str), Some("watcher_create"));
+    }
+
+    #[test]
+    fn le_catalogue_n_exclut_que_le_coeur_en_selection_cumulative() {
+        assert!(!SEMANTIC_CORE.contains(&"cron_create"));
+        let schema = serde_json::json!([outil("memory_search"), outil("cron_create")]);
+        let mut cfg = EssaimConfig::default();
+        cfg.dynamic_tool_selection = true;
+        cfg.relevant_tools = Some(vec!["cron_create".into()]);
+        let exclus = exclus_du_catalogue(&schema, &cfg);
+        assert!(exclus.contains("memory_search"));
+        assert!(!exclus.contains("cron_create"), "session tools stay in the catalog");
+        // Static selection: the detailed tools are left out, as before.
+        cfg.relevant_tools = None;
+        let exclus = exclus_du_catalogue(&schema, &cfg);
+        assert!(exclus.contains("cron_create"));
+    }
 
     #[test]
     fn yaml_frontmatter_deplie_les_scalaires_de_bloc() {

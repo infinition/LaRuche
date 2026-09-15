@@ -2847,11 +2847,7 @@ pub async fn executer_avec_bilan(
     // (like the chat): the model knows what exists without injecting all the full
     // schemas. That was the bug: butinage passed `None` here and inflated the prompt.
     let tool_schema = schema_outils_pour_prompt(registry, config, prompt_utilisateur);
-    // Tools already detailed this turn (signatures): excluded from the name catalog (anti-dup).
-    let exclus: std::collections::HashSet<&str> = tool_schema
-        .as_array()
-        .map(|a| a.iter().filter_map(|t| t["name"].as_str()).collect())
-        .unwrap_or_default();
+    let exclus = crate::contexte::exclus_du_catalogue(&tool_schema, config);
     let mut index_capacites = crate::brain::build_capability_index(registry, &exclus);
     // Compact SKILLS catalog (name: description): the model knows its full repertoire.
     if let Some(sk) = config.skills_index.as_deref() {
@@ -3303,10 +3299,7 @@ pub async fn reprendre_carnet(
     };
 
     let tool_schema = schema_outils_pour_prompt(registry, config, &carnet.mission);
-    let exclus: std::collections::HashSet<&str> = tool_schema
-        .as_array()
-        .map(|a| a.iter().filter_map(|t| t["name"].as_str()).collect())
-        .unwrap_or_default();
+    let exclus = crate::contexte::exclus_du_catalogue(&tool_schema, config);
     let mut index = crate::brain::build_capability_index(registry, &exclus);
     if let Some(sk) = config.skills_index.as_deref() {
         index.push_str(sk);

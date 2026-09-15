@@ -412,7 +412,8 @@ async fn configs_pour(state: &Arc<AppState>, m: &laruche_local::Modele) -> (laru
         defaut.threads = None;
         defaut.batch = None;
         defaut.ubatch = None;
-        defaut.parallel = Some(1);
+        defaut.parallel = Some(2);
+        defaut.kv_unified = true;
         defaut.flash_attn = None;
         defaut.cache_type_k = None;
         defaut.cache_type_v = None;

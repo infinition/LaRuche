@@ -263,14 +263,8 @@ fn par_defaut() -> EmbeddingsConfig {
 
 /// The configuration in force and where it comes from. `resolu` carries what a
 /// previous run learned (dimension, digest, calibration); it applies only to
-/// the same url+model, so a changed launcher variable starts clean.
-pub(crate) fn effective(
-    persistee: Option<&EmbeddingsConfig>,
-    resolu: Option<&EmbeddingsConfig>,
-) -> (EmbeddingsConfig, Source) {
-    effective_avec_foyer(persistee, resolu, None)
-}
-
+/// the same url+model, so a changed launcher variable starts clean. `foyer`
+/// lets the pooling setting of a local model join the identity.
 pub(crate) fn effective_avec_foyer(
     persistee: Option<&EmbeddingsConfig>,
     resolu: Option<&EmbeddingsConfig>,

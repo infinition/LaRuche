@@ -71,6 +71,18 @@ pub struct ConfigMoteur {
     pub ubatch: Option<u32>,
     #[serde(default)]
     pub parallel: Option<u32>,
+    /// One KV buffer shared by the slots (`-kvu`): several slots without
+    /// multiplying the cache, each able to use the whole context. Emitted with
+    /// `--no-cache-idle-slots`: by default a unified server clears every idle
+    /// slot when another one starts a task and only keeps a RAM copy that it
+    /// restores when at least a quarter of it is still a prefix of the new
+    /// prompt. A conversation whose prompt grew in the middle (a tool learned
+    /// mid-session) fell just under that bar and was re-read in full; with the
+    /// slots left alone, the conversation keeps its KV and reuses whatever
+    /// prefix still matches. When the buffer is full the server purges an idle
+    /// slot on its own.
+    #[serde(default)]
+    pub kv_unified: bool,
     /// "on" | "off" | "auto"
     #[serde(default)]
     pub flash_attn: Option<String>,
@@ -115,6 +127,7 @@ impl ConfigMoteur {
             batch: None,
             ubatch: None,
             parallel: None,
+            kv_unified: false,
             flash_attn: None,
             cache_type_k: None,
             cache_type_v: None,
@@ -137,6 +150,7 @@ impl ConfigMoteur {
             batch: None,
             ubatch: None,
             parallel: None,
+            kv_unified: false,
             flash_attn: None,
             cache_type_k: None,
             cache_type_v: None,
@@ -214,6 +228,10 @@ pub fn construire_args(cfg: &ConfigMoteur, port: u16) -> Result<Vec<String>> {
     if let Some(p) = cfg.parallel {
         a.push("-np".into());
         a.push(p.to_string());
+    }
+    if cfg.kv_unified {
+        a.push("-kvu".into());
+        a.push("--no-cache-idle-slots".into());
     }
     if let Some(f) = &cfg.flash_attn {
         a.push("-fa".into());
@@ -346,6 +364,9 @@ pub struct Gestionnaire {
     /// request) must not undo that; only an explicit start or a new
     /// configuration does.
     arrets_manuels: Mutex<std::collections::HashSet<Role>>,
+    /// Last time each role was asked for (a request routed to it): what the
+    /// idle unload measures.
+    utilisations: Mutex<HashMap<Role, Instant>>,
 }
 
 pub const PORT_MIN: u16 = 8420;
@@ -375,6 +396,7 @@ impl Gestionnaire {
             redemarrages: Mutex::new(HashMap::new()),
             verrous,
             arrets_manuels: Mutex::new(std::collections::HashSet::new()),
+            utilisations: Mutex::new(HashMap::new()),
         });
         g.nettoyer_marques();
         g
@@ -496,6 +518,7 @@ impl Gestionnaire {
     pub async fn demarrer(self: &Arc<Self>, role: Role, cfg: ConfigMoteur) -> Result<String, ErreurMoteur> {
         let _verrou = self.verrous[&role].lock().await;
         self.arrets_manuels.lock().unwrap().remove(&role);
+        self.utilisations.lock().unwrap().insert(role, Instant::now());
         // Same model, same settings, already ready: nothing to do.
         {
             let inst = self.instances.lock().await;
@@ -765,6 +788,11 @@ impl Gestionnaire {
         self.arreter(role).await;
     }
 
+    /// How long since a request last asked for this role's engine.
+    pub fn inactif_depuis(&self, role: Role) -> Option<Duration> {
+        self.utilisations.lock().unwrap().get(&role).map(|t| t.elapsed())
+    }
+
     pub fn est_arrete_manuellement(&self, role: Role) -> bool {
         self.arrets_manuels.lock().unwrap().contains(&role)
     }
@@ -838,5 +866,12 @@ mod tests {
         let a = construire_args(&e, 8422).unwrap();
         assert!(a.contains(&"--embeddings".to_string()));
         assert!(!a.contains(&"-c".to_string()), "ctx 0 = model default, no flag");
+        // A unified KV keeps its idle slots: the flag travels with `-kvu`, never alone.
+        assert!(!a.contains(&"-kvu".to_string()) && !a.contains(&"--no-cache-idle-slots".to_string()));
+        cfg.parallel = Some(2);
+        cfg.kv_unified = true;
+        let a = construire_args(&cfg, 8421).unwrap();
+        assert!(a.windows(2).any(|w| w == ["-np", "2"]));
+        assert!(a.windows(2).any(|w| w == ["-kvu", "--no-cache-idle-slots"]));
     }
 }

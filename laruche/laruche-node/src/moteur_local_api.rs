@@ -388,10 +388,14 @@ pub(crate) fn config_chat_pour(state: &AppState, m: &laruche_local::Modele) -> C
     // essaim lightens the toolset under 40k. Default: the model's own context
     // capped at 32 768, adjustable per model (the KV cache is what it costs).
     let mut cfg = ConfigMoteur::pour_chat(m.chemin.clone(), alias, ctx_modele.min(CTX_CHAT_DEFAUT));
-    // One slot: llama-server's default of four would reserve four contexts'
-    // worth of KV cache for one conversation at a time. Raised per model when
-    // several agents must really run at once (round table, scouts).
-    cfg.parallel = Some(1);
+    // Two slots sharing ONE KV buffer (`-kvu`): the conversation keeps its
+    // slot, and its cached prompt, while the side requests LaRuche makes
+    // between two turns (consolidation, titles, the arbiter) land on the
+    // other slot instead of evicting it. Measured: with a single slot every
+    // turn re-read the whole ten-thousand-token prompt. The shared buffer
+    // costs no more memory than one context.
+    cfg.parallel = Some(2);
+    cfg.kv_unified = true;
     if let Some(pid) = &m.notes.projecteur {
         if let Some(p) = state.modeles_locaux.par_id(pid) {
             if p.etat == laruche_local::EtatFichier::Disponible {

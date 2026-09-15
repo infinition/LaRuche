@@ -183,7 +183,10 @@ async fn butiner_interne(
     };
     let mut jauge = crate::cap::jauge::Jauge::nouvelle(reglages.context_max_tokens, 0.70, 0.85);
     let mut schemas = outils.schemas();
-    schemas.push(serde_json::json!({"name":"mission_criteria", "description":"Register immutable acceptance criteria before an action mission. Verify them through actual tool observations before concluding.", "parameters": {"type":"object","required":["criteria"],"properties":{"criteria":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["description","outil","pointer","equals"],"properties":{"description":{"type":"string"},"outil":{"type":"string"},"action":{"type":"string"},"pointer":{"type":"string"},"equals":{}}}}}}}));
+    // At the head, not the tail: the tool list only grows at its end during a
+    // session (see the essaim's cumulative selection), and a fixed tool after
+    // the growing part would move on every addition and break the prefix cache.
+    schemas.insert(0, serde_json::json!({"name":"mission_criteria", "description":"Register immutable acceptance criteria before an action mission. Verify them through actual tool observations before concluding.", "parameters": {"type":"object","required":["criteria"],"properties":{"criteria":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","required":["description","outil","pointer","equals"],"properties":{"description":{"type":"string"},"outil":{"type":"string"},"action":{"type":"string"},"pointer":{"type":"string"},"equals":{}}}}}}}));
     // The tool schemas ride along with EVERY model call (native `tools:` field):
     // dozens of tools are thousands of tokens the jauge must not ignore.
     let schemas_chars: usize = schemas.iter().map(|s| s.to_string().len()).sum();
