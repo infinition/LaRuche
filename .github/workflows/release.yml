@@ -26,18 +26,22 @@ jobs:
             target: x86_64-unknown-linux-gnu
             label: linux-x86_64
             archive: tar.gz
+            moteur: linux-x86_64
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             label: windows-x86_64
             archive: zip
+            moteur: windows-x86_64
           - os: macos-latest
             target: aarch64-apple-darwin
             label: macos-arm64
             archive: tar.gz
+            moteur: macos-aarch64
           - os: macos-latest
             target: x86_64-apple-darwin
             label: macos-x86_64
             archive: tar.gz
+            moteur: macos-x86_64
 
     defaults:
       run:
@@ -69,6 +73,18 @@ jobs:
       - name: Build
         run: cargo build --release --target ${{ matrix.target }} -p laruche-node -p laruche-cli -p laruche-bureau
 
+      # Le moteur llama.cpp livre avec l'application: release epinglee et sha256
+      # verifies (scripts/moteurs/llama.cpp.lock), seulement llama-server et ses
+      # bibliotheques. Windows recoit le build CPU: il tourne partout; la variante
+      # Vulkan se depose dans le profil (voir wiki/guides/Local-Models.md).
+      - name: Prepare llama.cpp engine (unix)
+        if: runner.os != 'Windows'
+        run: ../scripts/moteurs/preparer_llama_cpp.sh ${{ matrix.moteur }}
+      - name: Prepare llama.cpp engine (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ../scripts/moteurs/preparer_llama_cpp.ps1 ${{ matrix.moteur }}
+
       # Les TROIS binaires: le noeud (serveur + interface web), le CLI/TUI, et la coque
       # de bureau. Elle manquait: quelqu'un qui telechargeait l'archive obtenait la
       # ruche et le terminal, mais pas la fenetre - alors que c'est le seul des trois
@@ -82,6 +98,8 @@ jobs:
           cp "target/${{ matrix.target }}/release/laruche-cli" "$staging/"
           cp "target/${{ matrix.target }}/release/laruche" "$staging/"
           cp ../README.md ../LICENSE "$staging/"
+          mkdir -p "$staging/moteurs/llama.cpp"
+          cp -R "moteurs/llama.cpp/${{ matrix.moteur }}" "$staging/moteurs/llama.cpp/"
           tar -czf "$staging.tar.gz" "$staging"
 
       - name: Package (zip)
@@ -94,6 +112,8 @@ jobs:
           Copy-Item "target/${{ matrix.target }}/release/laruche-cli.exe" $staging
           Copy-Item "target/${{ matrix.target }}/release/laruche.exe" $staging
           Copy-Item ../README.md, ../LICENSE $staging
+          New-Item -ItemType Directory -Force "$staging/moteurs/llama.cpp" | Out-Null
+          Copy-Item -Recurse "moteurs/llama.cpp/${{ matrix.moteur }}" "$staging/moteurs/llama.cpp/"
           Compress-Archive -Path $staging -DestinationPath "$staging.zip"
 
       - uses: actions/upload-artifact@v4
@@ -116,9 +136,11 @@ jobs:
           - os: windows-latest
             label: windows-x86_64
             noeud: laruche-node.exe
+            moteur: windows-x86_64
           - os: ubuntu-latest
             label: linux-x86_64
             noeud: laruche-node
+            moteur: linux-x86_64
 
     defaults:
       run:
@@ -152,6 +174,16 @@ jobs:
       - name: Stage node for bundling
         shell: bash
         run: cp "target/release/${{ matrix.noeud }}" laruche-bureau/bin/
+
+      # Le moteur voyage avec le noeud: bin/moteurs/llama.cpp/<plateforme>/, ou
+      # le noeud le cherche en premier (a cote de son executable).
+      - name: Prepare llama.cpp engine (unix)
+        if: runner.os != 'Windows'
+        run: ../scripts/moteurs/preparer_llama_cpp.sh --destination laruche-bureau/bin/moteurs ${{ matrix.moteur }}
+      - name: Prepare llama.cpp engine (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ../scripts/moteurs/preparer_llama_cpp.ps1 -Destination laruche-bureau/bin/moteurs ${{ matrix.moteur }}
 
       - uses: taiki-e/install-action@v2
         with:

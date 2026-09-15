@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased]
+
+### Ajout
+
+- Moteur llama.cpp livre et pilote par LaRuche (crate `laruche-local`) : release
+  epinglee b10809 et verifiee, un processus par role (chat, embeddings), demarrage a
+  la demande, verification avant « pret », redemarrages bornes, aucun orphelin, journaux
+  plafonnes. Fournisseur « LaRuche local » sans adresse ni cle, integre au chemin
+  OpenAI-compatible existant (streaming, annulation, outils, images).
+- Parametres > Modeles locaux : catalogue des GGUF du dossier de profil lu dans les
+  en-tetes (role, quantification, contexte, dimensions, projecteur vision), import par
+  copie ou reference, detection des depots manuels, suppression sure, telechargements
+  depuis un catalogue verifie (sha256 Hugging Face) ou une URL, reprise apres coupure,
+  reglages du moteur par modele (simple, avance, expert), association et test des
+  projecteurs mmproj, recommandations selon la machine.
+- Memoire : etat reel des embeddings (couverture comptee en base, disponibilite du
+  service), vectorisation continue et reprenable, choix du modele d'embeddings dans les
+  parametres avec identite d'espace vectoriel fiable et calibration mesuree par modele,
+  mode de recherche explicite (par sens / mots exacts).
+
+### Correction
+
+- Les evenements du noeud n'atteignaient jamais le tableau de bord (module console non
+  enregistre) ; la selection dynamique d'outils ne trouvait plus le catalogue des skills.
+
 ## [1.7.0] - 2026-09-14
 
 ### Change

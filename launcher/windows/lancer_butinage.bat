@@ -102,6 +102,14 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
+REM Le moteur llama.cpp integre: prepare une fois (release epinglee, sha256
+REM verifie, ~18 Mo), reutilise ensuite. Sans lui, le fournisseur « LaRuche
+REM local » et les embeddings integres restent indisponibles.
+if not exist "moteurs\llama.cpp\windows-x86_64\llama-server.exe" (
+    echo === Preparation du moteur llama.cpp integre (une fois) ===
+    powershell -NoProfile -ExecutionPolicy Bypass -File "..\scripts\moteurs\preparer_llama_cpp.ps1" windows-x86_64
+    if errorlevel 1 echo Moteur llama.cpp non prepare : le fournisseur LaRuche local sera indisponible.
+)
 
 echo.
 echo === L'UI s'ouvrira automatiquement des que le serveur repond ===

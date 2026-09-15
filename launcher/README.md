@@ -28,6 +28,14 @@ source dans `laruche/` à partir de leur propre emplacement.
   port 11434 ; llama.cpp reste dans le terminal sur le port 8002. Pour ce dernier,
   définir `LARUCHE_EMBED_URL=http://localhost:8002` dans le lanceur LaRuche.
 
+- **Moteur llama.cpp intégré** : Butinage et Bureau appellent
+  `scripts/moteurs/preparer_llama_cpp.sh` (ou `.ps1`) la première fois si
+  `laruche/moteurs/llama.cpp/<plateforme>/llama-server` manque : la release épinglée
+  dans `scripts/moteurs/llama.cpp.lock` est téléchargée une fois, vérifiée (sha256) et
+  réduite au serveur et à ses bibliothèques. Sans ce moteur (ni `llama-server` sur le
+  PATH), le fournisseur « LaRuche local » et les embeddings intégrés restent
+  indisponibles ; Ollama et les serveurs externes fonctionnent comme avant.
+
 **Compiler les apps** : lancer `compiler_apps.bat`, `compiler_apps.command` ou
 `compiler_apps.sh` dans le dossier de sa plateforme. Python 3.9 ou plus récent suffit : le lanceur
 compile toutes les apps de `apps-library/`, vérifie les archives et affiche leurs

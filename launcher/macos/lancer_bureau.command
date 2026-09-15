@@ -66,6 +66,14 @@ fi
 printf '\n=== LARUCHE - APPLICATION DE BUREAU ===\nFoyer : %s\n' "$foyer"
 echo "=== Build du nœud et de la coque (le premier lancement peut être long) ==="
 cargo build --release
+# Le moteur llama.cpp integre: prepare une fois (release epinglee, sha256
+# verifie, ~15 Mo), reutilise ensuite. Sans lui, le fournisseur « LaRuche
+# local » et les embeddings integres restent indisponibles (Ollama ou un
+# serveur externe fonctionnent toujours).
+if [ ! -x "moteurs/llama.cpp/$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/darwin/macos/')-$(uname -m | sed 's/arm64/aarch64/;s/amd64/x86_64/')/llama-server" ]; then
+    echo "=== Preparation du moteur llama.cpp integre (une fois) ==="
+    ../scripts/moteurs/preparer_llama_cpp.sh || echo "Moteur llama.cpp non prepare : le fournisseur LaRuche local sera indisponible."
+fi
 
 echo "=== Ouverture de la fenêtre ==="
 # La coque démarre le nœud et attend qu'il soit prêt avant d'afficher l'interface.

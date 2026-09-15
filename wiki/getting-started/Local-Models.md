@@ -8,14 +8,104 @@ around those constraints instead of pretending they do not exist.
 
 | Provider | Notes |
 |---|---|
-| llama.cpp (server mode) | The reference local setup. OpenAI-compatible endpoint. |
-| Ollama | Works out of the box, also used for embeddings. |
+| **LaRuche local** (built-in llama.cpp) | No terminal, no address, no key: LaRuche starts and stops the engine itself for the GGUF files in its models folder. See below. |
+| llama.cpp (server mode, external) | A `llama-server` you run yourself. OpenAI-compatible endpoint. |
+| Ollama | Works out of the box, also usable for embeddings. |
 | Any OpenAI-compatible API | LM Studio, vLLM, TGI, OpenRouter, DeepSeek, etc. |
 | Anthropic API | Native support for the Anthropic message format and tool calling. |
 
-Providers are configured in **Settings > Providers**, live, no restart. You can define
-several and assign a different model per channel: a big cloud model for deep missions,
-a small local one for Telegram quick replies, for example.
+Providers are configured in **Settings > Models & Providers**, live, no restart. You can
+define several and assign a different model per channel: a big cloud model for deep
+missions, a small local one for Telegram quick replies, for example. Adding the built-in
+engine changes nothing for an existing Ollama or external setup: it is one more provider
+in the list, never a replacement chosen for you.
+
+## The built-in engine (LaRuche local)
+
+LaRuche ships `llama-server` from [llama.cpp](https://github.com/ggml-org/llama.cpp),
+pinned to one release (`b10809`, see `scripts/moteurs/llama.cpp.lock`, sha256 verified),
+and drives it as a companion process:
+
+- **Where it comes from.** Next to the LaRuche executable (`moteurs/llama.cpp/<os-arch>/`
+  in the release archive, `bin/moteurs/` in the desktop app), else
+  `<profile>/moteurs/llama.cpp/`, else `llama-server` on the PATH (Homebrew, a package),
+  else `LARUCHE_LLAMA_SERVER=/path/to/llama-server`. **Settings > Models & Providers >
+  Local engine** shows which one is in use, its version against the pinned one, and the
+  devices it sees (Metal, CUDA, Vulkan, CPU).
+- **Development builds.** `scripts/moteurs/preparer_llama_cpp.sh` (or `.ps1`) downloads
+  the pinned archive once, verifies it, and keeps only the server and its libraries under
+  `laruche/moteurs/`. The launchers call it the first time. Nothing is downloaded at
+  each start.
+- **What is shipped per platform.** macOS arm64 and x86_64 (Metal / Accelerate), Linux
+  x86_64 (CPU), Windows x86_64 (CPU). A Vulkan build for Windows is listed in the lock
+  file (`windows-x86_64-vulkan`); prepare it into `<profile>/moteurs/llama.cpp/` to use
+  your GPU. CUDA builds are not shipped: put one in the profile folder or on the PATH.
+  The engine card says "CPU only" when the build lists no GPU device, so nothing
+  promises acceleration the package does not contain.
+- **Lifecycle.** One process per role (chat, embeddings), on loopback only, started on
+  demand or at boot for the memory, verified on `/health` before "ready", stopped with
+  the node, restarted at most three times in ten minutes after a crash, never left
+  behind (a leftover of a killed node is cleaned at the next start; a server you started
+  yourself is never touched). Logs: `<profile>/moteurs/logs/llama-<role>.log`, capped.
+
+### Model files
+
+**Settings > Local models** lists the GGUF files of `<profile>/models/` (`LARUCHE_DATA_DIR`
+is honoured): name, size, quantization, architecture, context, dimensions, role read from
+the file's header (chat, embeddings, vision projector), never guessed from the name, and
+the state (available, being copied, downloading, unusable, missing).
+
+- **Download** from the catalog (a short list known to work with the shipped engine;
+  size and sha256 come from Hugging Face and are verified) or from a direct URL (checked
+  to be a GGUF; authenticated only if you give a sha256). Downloads resume after an
+  interruption or a restart, can be cancelled, and never overwrite a file.
+- **Import** a file already on the machine: copied into the folder (validated first)
+  or referenced in place. The original is never moved or deleted.
+- **Drop** a `.gguf` straight into the folder: it appears within seconds, as "being
+  copied" until its size settles.
+- **Delete** removes only files inside the folder; a referenced file is merely
+  forgotten. A projector used by another model is protected unless you insist.
+
+### Chat and embeddings, chosen separately
+
+- **Embeddings** (the memory): Settings > Models & Providers > Memory embeddings, mode
+  *LaRuche local*, pick a GGUF (or click *Use for memory embeddings* on a model card).
+  The first start proposes the light Nomic Embed (139 MB) in one click; a chat model is
+  a separate decision, never required for the memory. Changing models rebuilds the
+  memory's vectors in the background; texts are kept and keyword search stays available
+  meanwhile (progress on the Memory page).
+- **Chat**: the "LaRuche local" profile lists the chat-capable files of the folder.
+  Select one in the model picker like any other model. It is served through the same
+  path as every OpenAI-compatible provider: streaming, cancellation, tools, images.
+  Not every GGUF can act as an agent: tool calls need a model trained for them (Qwen3,
+  Gemma 3...) and a context of at least 16k; the default is the model's own context
+  capped at 32k.
+- **Engine settings per model** (on each card): context, acceleration (`auto`, `all`,
+  CPU), threads, batch, KV cache types, flash attention, and expert options passed to
+  `llama-server` as a plain argument list (address, port, model, key and log file are
+  managed by LaRuche and refused). A memory estimate is shown, as an estimate.
+  Generation settings (temperature...) are per request, in Settings > Generation.
+
+### Vision (mmproj)
+
+A vision model is two files: the model and its multimodal projector. The catalog pairs
+download together and are linked automatically; a projector dropped by hand is offered
+in the *Vision* picker of each chat model, as "not verified" until *Test the pair* loads
+both files in the engine. With a verified pair, images sent in the chat reach the model.
+Without a projector, sending an image says so instead of failing silently. Audio and
+video are not supported through this path.
+
+### Troubleshooting
+
+- *No llama-server found*: install llama.cpp, run the preparation script, or set
+  `LARUCHE_LLAMA_SERVER`. Then *Look again* in the engine card.
+- *Model not supported by this engine build*: a file made for another version (or an
+  Ollama blob converted differently) - the engine log (the *Log* button) has the
+  exact message. Ollama's own blobs are not always loadable by upstream llama.cpp.
+- *Not enough memory*: lower the context in the model's engine settings, pick a smaller
+  quantization, or set acceleration to CPU.
+- *Semantic search unavailable*: the Memory page says why (engine starting, loading,
+  stopped by you, refused). Memories are saved either way; keyword search always works.
 
 ## Tool calling with imperfect models
 
@@ -29,21 +119,27 @@ In practice this means 7B-class models can drive real multi-step tool work.
 
 ## Embeddings
 
-Semantic memory recall needs an embedding model:
+Semantic memory recall needs an embedding model. Three ways, chosen in **Settings >
+Models & Providers > Memory embeddings**:
 
-```bash
-ollama pull nomic-embed-text
-```
+- **LaRuche local**: a GGUF on the built-in engine (recommended: Nomic Embed, 139 MB).
+- **Ollama**: `ollama pull nomic-embed-text`, then pick it (the *List* button shows the
+  server's models).
+- **An OpenAI-compatible server** (`/v1/embeddings`): an external `llama-server
+  --embeddings`, LM Studio...
 
-Configuration:
+The saved setting wins; without one, the launchers' `LARUCHE_EMBED_URL` /
+`LARUCHE_EMBED_MODEL` apply; without those, the local Ollama default. The Memory page
+shows the real state: how many memories carry a vector for the current model, and
+whether the service answers right now (a fully vectorized memory with a stopped engine
+still cannot search a new question by meaning).
 
-| Variable | Default |
-|---|---|
-| `LARUCHE_EMBED_URL` | the local Ollama endpoint |
-| `LARUCHE_EMBED_MODEL` | `nomic-embed-text` |
-
-Without embeddings, memory recall falls back to full-text search only. Everything still
-works; recall is just less clever about synonyms and phrasing.
+Vectors are tagged with the model that produced them (name, dimension, and the file's
+or the Ollama tag's digest). Changing models isolates the old vectors and rebuilds in
+the background, in bounded batches, resuming after a restart or an outage; nothing is
+rebuilt when only the address changes. Without embeddings, recall falls back to
+full-text search only. Everything still works; recall is just less clever about
+synonyms and phrasing.
 
 ## Context size
 
