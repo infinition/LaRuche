@@ -276,6 +276,8 @@ pub async fn list_skills(mem: &dyn MemoireCognitive, limit: Option<u8>) -> Resul
                 depth: None,
                 limit,
                 sans_trace: false,
+                // This looks for skills, which live in the catalog projection.
+                inclure_projections: true,
             },
         )
         .await?

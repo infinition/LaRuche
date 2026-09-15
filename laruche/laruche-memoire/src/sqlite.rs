@@ -12,12 +12,70 @@ use async_trait::async_trait;
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Items the SEMANTIC recall never surfaces: system-managed projections (the
+/// skills catalog, prompts) with their own injection channels. They are also
+/// the items whose vectors are NOT counted in the coverage shown to the user:
+/// "820 / 1 000 memories" means memories, not the 135 skill descriptors that a
+/// sync rewrites. The same predicate drives the search, the counters and the
+/// vectorizer's priority, so the three never disagree.
+const SQL_HORS_PROJECTIONS: &str =
+    "node_id NOT LIKE 'capacities.%' AND node_id NOT LIKE 'system.%' \
+     AND node_id != 'capacities' AND node_id != 'system'";
+
+/// Embedding coverage, as counted in the database for the CURRENT vector space.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+pub struct ComptesEmbeddings {
+    /// Active memories eligible to semantic recall (the denominator).
+    pub eligibles: u64,
+    /// Of those, carrying a vector computed with the current identity.
+    pub vectorises: u64,
+    /// Of those, refused by the model (recorded error, not retried automatically).
+    pub en_erreur: u64,
+    /// System projections (skills, prompts): vectorized only for write-time
+    /// deduplication, never counted in the coverage above.
+    pub projections_total: u64,
+    pub projections_vectorisees: u64,
+}
+
+impl ComptesEmbeddings {
+    pub fn en_attente(&self) -> u64 {
+        self.eligibles
+            .saturating_sub(self.vectorises)
+            .saturating_sub(self.en_erreur)
+    }
+}
+
+/// One row the vectorizer has to embed: what it read, so the write-back can
+/// check nothing moved underneath (see [`SqliteBackend::enregistrer_vecteur`]).
+#[derive(Debug, Clone)]
+pub struct ElementAVectoriser {
+    pub id: i64,
+    pub content: String,
+    /// True for a system projection (embedded last, uncounted).
+    pub projection: bool,
+}
 
 pub struct SqliteBackend {
     conn: Mutex<Connection>,
-    embedder: Option<Arc<dyn Embedder>>,
+    /// Swappable at runtime (the user picks another embedding model in the
+    /// settings): read under a std lock, cloned out, never held across an await.
+    embedder: RwLock<Option<Arc<dyn Embedder>>>,
+    /// Identity of the vector space the CURRENT embedder writes into. Vectors
+    /// carry the identity they were computed with; only those matching this one
+    /// are read. Old vectors are thus isolated, not destroyed, and get
+    /// overwritten as the rebuild reaches them.
+    identite: RwLock<Option<String>>,
+    /// Bumped on every embedder change: a vector computed under an older
+    /// generation is refused at write-back even if the identity string matches
+    /// again (A -> B -> A while a batch was in flight).
+    generation: AtomicU64,
+    /// Wakes the background vectorizer: a write landed without a vector, the
+    /// model changed, a retry was asked.
+    reveil: Arc<tokio::sync::Notify>,
     /// Optional LLM arbiter for near-miss contradictions at write time (see [`crate::Arbitre`]).
     arbitre: std::sync::RwLock<Option<Arc<dyn crate::Arbitre>>>,
 }
@@ -336,25 +394,37 @@ impl SqliteBackend {
                op TEXT NOT NULL, node_id TEXT, content TEXT, ts INTEGER NOT NULL);",
         )?;
         conn.execute_batch("CREATE TABLE IF NOT EXISTS embedding_metadata (id INTEGER PRIMARY KEY CHECK(id=1), identity TEXT NOT NULL)")?;
-        if let Some(embedder) = &embedder {
-            let transaction = conn.unchecked_transaction()?;
-            let old: Option<String> = transaction
-                .query_row(
-                    "SELECT identity FROM embedding_metadata WHERE id=1",
-                    [],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            let identity = embedder.identite();
-            if old.as_deref() != Some(identity.as_str()) {
-                // Keep every fact and FTS entry. Backfill repopulates vectors in the new space.
-                transaction.execute(
-                    "UPDATE items SET embedding=NULL WHERE embedding IS NOT NULL",
-                    [],
-                )?;
-                transaction.execute("INSERT INTO embedding_metadata(id,identity) VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET identity=excluded.identity", [&identity])?;
-            }
-            transaction.commit()?;
+        // Per-vector identity, per-item error: added after the first schema, so
+        // ignore "duplicate column" on a base that already has them.
+        let _ = conn.execute("ALTER TABLE items ADD COLUMN embedding_identity TEXT", []);
+        let _ = conn.execute("ALTER TABLE items ADD COLUMN embedding_error TEXT", []);
+        let _ = conn.execute(
+            "ALTER TABLE items ADD COLUMN embedding_attempts INTEGER DEFAULT 0",
+            [],
+        );
+        let _ = conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_items_embedding_identity ON items(status, embedding_identity)",
+            [],
+        );
+        // Migration from the previous scheme, where a vector's space was the ONE
+        // identity in embedding_metadata (a mismatch NULLed everything at open):
+        // vectors without a tag were computed in that space, tag them so.
+        let ancienne: Option<String> = conn
+            .query_row(
+                "SELECT identity FROM embedding_metadata WHERE id=1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(anc) = &ancienne {
+            conn.execute(
+                "UPDATE items SET embedding_identity=?1 WHERE embedding IS NOT NULL AND embedding_identity IS NULL",
+                [anc],
+            )?;
+        }
+        let identite = embedder.as_ref().map(|e| e.identite());
+        if let Some(id) = &identite {
+            conn.execute("INSERT INTO embedding_metadata(id,identity) VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET identity=excluded.identity", [id])?;
         }
         // Migration: last-modified timestamp (ignore error if already present).
         let _ = conn.execute("ALTER TABLE items ADD COLUMN updated_at INTEGER", []);
@@ -385,9 +455,246 @@ impl SqliteBackend {
 
         Ok(Self {
             conn: Mutex::new(conn),
-            embedder,
+            embedder: RwLock::new(embedder),
+            identite: RwLock::new(identite),
+            generation: AtomicU64::new(1),
+            reveil: Arc::new(tokio::sync::Notify::new()),
             arbitre: std::sync::RwLock::new(None),
         })
+    }
+
+    // ── Embedder lifecycle and vectorizer primitives ─────────────────────
+    //
+    // Every method here holds the connection lock for a handful of statements
+    // and never awaits: the vectorizer does its network calls between two of
+    // them, so a slow model never blocks a write or a chat recall.
+
+    /// Replaces (or removes) the embedder at runtime. Existing vectors are kept
+    /// but, tagged with the previous identity, become invisible to recall until
+    /// the vectorizer has recomputed them. Returns true when the vector space
+    /// actually changed.
+    pub fn definir_embedder(&self, embedder: Option<Arc<dyn Embedder>>) -> bool {
+        let nouvelle = embedder.as_ref().map(|e| e.identite());
+        let changement = {
+            let mut e = self.embedder.write().unwrap();
+            let mut id = self.identite.write().unwrap();
+            let changement = *id != nouvelle;
+            *e = embedder;
+            *id = nouvelle.clone();
+            changement
+        };
+        // Always a new generation: even the same identity behind a new client
+        // must not accept results from a batch started against the old one.
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        if let Some(id) = &nouvelle {
+            let conn = self.conn.lock().unwrap();
+            let _ = conn.execute("INSERT INTO embedding_metadata(id,identity) VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET identity=excluded.identity", [id]);
+        }
+        self.reveil.notify_one();
+        changement
+    }
+
+    /// Same vector space under a refined name: the node learned the dimension
+    /// or the model digest of the embedder it already runs. The existing
+    /// vectors WERE computed by this very model, so they are re-tagged rather
+    /// than rebuilt, and no rebuild is triggered. Returns the re-tagged count.
+    pub fn definir_embedder_equivalent(&self, embedder: Arc<dyn Embedder>) -> u64 {
+        let nouvelle = embedder.identite();
+        let ancienne = self.identite_courante();
+        let retagues = match &ancienne {
+            Some(a) if *a != nouvelle => self.retagger_vecteurs(a, &nouvelle),
+            _ => 0,
+        };
+        {
+            let mut e = self.embedder.write().unwrap();
+            let mut id = self.identite.write().unwrap();
+            *e = Some(embedder);
+            *id = Some(nouvelle.clone());
+        }
+        let conn = self.conn.lock().unwrap();
+        let _ = conn.execute("INSERT INTO embedding_metadata(id,identity) VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET identity=excluded.identity", [&nouvelle]);
+        drop(conn);
+        self.reveil.notify_one();
+        retagues
+    }
+
+    /// Moves every vector of space `de` into space `vers`. Only for spaces
+    /// known to be the SAME model (see `definir_embedder_equivalent`).
+    pub fn retagger_vecteurs(&self, de: &str, vers: &str) -> u64 {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE items SET embedding_identity=?1 WHERE embedding_identity=?2 AND embedding IS NOT NULL",
+            rusqlite::params![vers, de],
+        )
+        .map(|n| n as u64)
+        .unwrap_or(0)
+    }
+
+    /// Identity recorded by the previous run (whatever embedder it had), read
+    /// from the base. Lets the node decide whether the new identity is the same
+    /// model refined (re-tag) or another model (rebuild).
+    pub fn identite_enregistree(path: impl AsRef<Path>) -> Option<String> {
+        let conn = Connection::open(path).ok()?;
+        conn.query_row(
+            "SELECT identity FROM embedding_metadata WHERE id=1",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()
+        .ok()
+        .flatten()
+    }
+
+    pub fn embedder_courant(&self) -> Option<Arc<dyn Embedder>> {
+        self.embedder.read().unwrap().clone()
+    }
+
+    pub fn identite_courante(&self) -> Option<String> {
+        self.identite.read().unwrap().clone()
+    }
+
+    pub fn generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
+    }
+
+    /// The vectorizer's wake-up signal (shared, so it can await it).
+    pub fn reveil(&self) -> Arc<tokio::sync::Notify> {
+        self.reveil.clone()
+    }
+
+    /// Coverage for the current identity. Without an embedder, `vectorises` is
+    /// zero by construction (no identity matches NULL).
+    pub fn comptes_embeddings(&self) -> ComptesEmbeddings {
+        let identite = self.identite_courante();
+        let conn = self.conn.lock().unwrap();
+        let total = |sql: String| -> u64 {
+            conn.query_row(&sql, [], |r| r.get::<_, i64>(0))
+                .unwrap_or(0)
+                .max(0) as u64
+        };
+        let avec_identite = |sql: String| -> u64 {
+            conn.query_row(&sql, rusqlite::params![identite], |r| r.get::<_, i64>(0))
+                .unwrap_or(0)
+                .max(0) as u64
+        };
+        ComptesEmbeddings {
+            eligibles: total(format!(
+                "SELECT COUNT(*) FROM items WHERE status='active' AND {SQL_HORS_PROJECTIONS}"
+            )),
+            vectorises: avec_identite(format!(
+                "SELECT COUNT(*) FROM items WHERE status='active' AND {SQL_HORS_PROJECTIONS} \
+                 AND embedding IS NOT NULL AND embedding_identity IS ?1 AND ?1 IS NOT NULL"
+            )),
+            en_erreur: avec_identite(format!(
+                "SELECT COUNT(*) FROM items WHERE status='active' AND {SQL_HORS_PROJECTIONS} \
+                 AND embedding_error IS NOT NULL \
+                 AND NOT (embedding IS NOT NULL AND embedding_identity IS ?1)"
+            )),
+            projections_total: total(format!(
+                "SELECT COUNT(*) FROM items WHERE status='active' AND NOT ({SQL_HORS_PROJECTIONS})"
+            )),
+            projections_vectorisees: avec_identite(format!(
+                "SELECT COUNT(*) FROM items WHERE status='active' AND NOT ({SQL_HORS_PROJECTIONS}) \
+                 AND embedding IS NOT NULL AND embedding_identity IS ?1 AND ?1 IS NOT NULL"
+            )),
+        }
+    }
+
+    /// Next items to embed, memories first, system projections after, skipping
+    /// the ones already refused by the model (see `reinitialiser_erreurs_embeddings`).
+    /// Empty without an embedder.
+    pub fn lot_a_vectoriser(&self, limite: usize) -> Vec<ElementAVectoriser> {
+        let Some(identite) = self.identite_courante() else {
+            return Vec::new();
+        };
+        let conn = self.conn.lock().unwrap();
+        let sql = format!(
+            "SELECT id, content, NOT ({SQL_HORS_PROJECTIONS}) AS projection FROM items \
+             WHERE status='active' AND embedding_error IS NULL \
+             AND NOT (embedding IS NOT NULL AND embedding_identity IS ?1) \
+             ORDER BY projection ASC, id ASC LIMIT ?2"
+        );
+        let Ok(mut stmt) = conn.prepare(&sql) else {
+            return Vec::new();
+        };
+        stmt.query_map(rusqlite::params![identite, limite as i64], |r| {
+            Ok(ElementAVectoriser {
+                id: r.get(0)?,
+                content: r.get(1)?,
+                projection: r.get::<_, i64>(2)? != 0,
+            })
+        })
+        .map(|rows| rows.filter_map(|r| r.ok()).collect())
+        .unwrap_or_default()
+    }
+
+    /// Stores a vector ONLY if the world is still the one it was computed in:
+    /// same content (not edited meanwhile), still active (not deleted), same
+    /// identity and generation (model not changed). Returns whether it was kept.
+    pub fn enregistrer_vecteur(
+        &self,
+        element: &ElementAVectoriser,
+        identite: &str,
+        generation: u64,
+        vecteur: &[f32],
+    ) -> bool {
+        if self.generation() != generation || self.identite_courante().as_deref() != Some(identite)
+        {
+            return false;
+        }
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE items SET embedding=?1, embedding_identity=?2, embedding_error=NULL, \
+             embedding_attempts=0 WHERE id=?3 AND status='active' AND content=?4",
+            rusqlite::params![vec_to_blob(vecteur), identite, element.id, element.content],
+        )
+        .map(|n| n == 1)
+        .unwrap_or(false)
+    }
+
+    /// The model refused this text: record why so the next pass skips it and
+    /// the interface can show it, without touching the text itself.
+    pub fn noter_echec_element(&self, id: i64, message: &str) {
+        let conn = self.conn.lock().unwrap();
+        let court: String = message.chars().take(300).collect();
+        let _ = conn.execute(
+            "UPDATE items SET embedding_error=?1, \
+             embedding_attempts=COALESCE(embedding_attempts,0)+1 WHERE id=?2",
+            rusqlite::params![court, id],
+        );
+    }
+
+    /// Clears recorded item errors so the next pass tries them again (the
+    /// "retry" action, or a model change: another model may accept them).
+    pub fn reinitialiser_erreurs_embeddings(&self) -> u64 {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE items SET embedding_error=NULL WHERE embedding_error IS NOT NULL",
+            [],
+        )
+        .map(|n| n as u64)
+        .unwrap_or(0)
+    }
+
+    /// Items currently refused by the model, for the diagnostic pane.
+    pub fn erreurs_embeddings(&self, limite: usize) -> Vec<Value> {
+        let conn = self.conn.lock().unwrap();
+        let Ok(mut stmt) = conn.prepare(
+            "SELECT id, node_id, substr(content,1,120), embedding_error FROM items \
+             WHERE status='active' AND embedding_error IS NOT NULL ORDER BY id LIMIT ?1",
+        ) else {
+            return Vec::new();
+        };
+        stmt.query_map([limite as i64], |r| {
+            Ok(json!({
+                "item_id": format!("itm_{}", r.get::<_, i64>(0)?),
+                "node_id": r.get::<_, String>(1)?,
+                "extrait": r.get::<_, String>(2)?,
+                "erreur": r.get::<_, String>(3)?,
+            }))
+        })
+        .map(|rows| rows.filter_map(|r| r.ok()).collect())
+        .unwrap_or_default()
     }
 
     /// Wires the contradiction arbiter (aux LLM), inherent helper.
@@ -398,23 +705,41 @@ impl SqliteBackend {
     }
 
     fn insert(&self, item: &MemoryItem, status: &str, embedding: Option<Vec<u8>>) -> Result<i64> {
+        // The identity is read INSIDE the lock, next to the vector it tags: a
+        // model swapped between the embed call and this insert would otherwise
+        // file a vector under the wrong space.
+        let identite = self.identite_courante();
+        let (embedding, identite) = match (embedding, identite) {
+            (Some(v), Some(id)) => (Some(v), Some(id)),
+            _ => (None, None),
+        };
+        let sans_vecteur = embedding.is_none();
         let conn = self.conn.lock().unwrap();
         ensure_node(&conn, &item.node_id)?;
         conn.execute(
-            "INSERT INTO items(node_id,content,source,status,embedding,created_at,updated_at,importance,confidence) \
-             VALUES(?1,?2,?3,?4,?5,?6,?6,?7,?8)",
+            "INSERT INTO items(node_id,content,source,status,embedding,embedding_identity,created_at,updated_at,importance,confidence) \
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?7,?8,?9)",
             rusqlite::params![
                 item.node_id,
                 item.content,
                 item.source,
                 status,
                 embedding,
+                identite,
                 now(),
                 item.importance,
                 item.confidence
             ],
         )?;
         let id = conn.last_insert_rowid();
+        if status == "active" {
+            // Written while the embedder was down (or absent): the vectorizer
+            // picks it up as soon as it can, no restart needed. Woken even
+            // with a vector, so the published counts follow every write (one
+            // permit is stored at most: a burst costs one recount).
+            let _ = sans_vecteur;
+            self.reveil.notify_one();
+        }
         if status == "active" {
             // `items.id` is INTEGER PRIMARY KEY WITHOUT autoincrement, so SQLite REUSES
             // the rowids of deleted rows. Any stale FTS row left behind by a hard delete
@@ -445,10 +770,8 @@ impl SqliteBackend {
     }
 
     async fn embed_opt(&self, text: &str) -> Option<Vec<f32>> {
-        match &self.embedder {
-            Some(e) => e.embed(text).await.ok(),
-            None => None,
-        }
+        let embedder = self.embedder_courant()?;
+        embedder.embed(text).await.ok()
     }
 
     fn pack(nodes: Vec<Value>, items: Vec<Value>) -> ContextPack {
@@ -462,8 +785,26 @@ impl SqliteBackend {
 impl MemoireCognitive for SqliteBackend {
     async fn search(&self, query: &str, opts: SearchOpts) -> Result<ContextPack> {
         let limit = opts.limit.unwrap_or(8) as usize;
-        let qvec = self.embed_opt(query).await; // computed BEFORE the lock (no await under mutex)
+        let identite = self.identite_courante();
+        // The thresholds follow the model's own scale (see `Calibration`).
+        let calibration = self
+            .embedder_courant()
+            .map(|e| e.calibration())
+            .unwrap_or_default();
+        let mut qvec = self.embed_opt(query).await; // computed BEFORE the lock (no await under mutex)
+        if self.identite_courante() != identite {
+            // Model swapped while the query was being embedded: this vector
+            // belongs to neither space for sure. Lexical only for this call.
+            qvec = None;
+        }
         let qtoks = tokens(query);
+        // The agent's recall skips the system projections; the Memory page asks
+        // for them (`inclure_projections`), where "1=1" lifts the filter.
+        let filtre_projections = if opts.inclure_projections {
+            "1=1"
+        } else {
+            SQL_HORS_PROJECTIONS
+        };
 
         let conn = self.conn.lock().unwrap();
 
@@ -523,12 +864,14 @@ impl MemoireCognitive for SqliteBackend {
             // `capacities.*`/`system.*` are system-managed projections (skills catalog,
             // prompts) with their OWN injection channels: surfacing their big bodies
             // here drowned real facts (observed: a GPU question recalled skill guides).
-            let mut stmt = conn.prepare(
+            // Only vectors of the CURRENT space: a vector left by a previous
+            // model is a different geometry, comparing it would rank noise.
+            let mut stmt = conn.prepare(&format!(
                 "SELECT id, node_id, content, embedding, importance, COALESCE(access_count,0), updated_at \
                  FROM items WHERE status='active' AND embedding IS NOT NULL \
-                 AND node_id NOT LIKE 'capacities.%' AND node_id NOT LIKE 'system.%'",
-            )?;
-            let rows = stmt.query_map([], |r| {
+                 AND embedding_identity IS ?1 AND {filtre_projections}"
+            ))?;
+            let rows = stmt.query_map(rusqlite::params![identite], |r| {
                 Ok((
                     r.get::<_, i64>(0)?,
                     r.get::<_, String>(1)?,
@@ -570,8 +913,10 @@ impl MemoireCognitive for SqliteBackend {
                 // la base reelle: « proute » rendait encore vingt items a 0.45,
                 // aucun a 0.62. Le repere reste la meme calibration: mise a jour
                 // d'un fait 0.71, paraphrase 0.86; on se place juste en dessous.
-                const PLANCHER_SEM: f32 = 0.62;
-                let sem_utile = ((sem - PLANCHER_SEM) / (1.0 - PLANCHER_SEM)).clamp(0.0, 1.0);
+                // Historically the constant 0.62; now the same POSITION on the
+                // current model's noise-to-paraphrase scale (0.62 for nomic).
+                let plancher_sem = calibration.plancher_pertinence();
+                let sem_utile = ((sem - plancher_sem) / (1.0 - plancher_sem)).clamp(0.0, 1.0);
                 let pertinence = 0.7 * sem_utile + lex + 0.25 * activation_of(&node);
                 if pertinence > 0.05 {
                     fusion.insert(id, (pertinence + bonus(imp, acces, maj), node, content));
@@ -586,13 +931,14 @@ impl MemoireCognitive for SqliteBackend {
                 .map(|t| format!("\"{t}\"*"))
                 .collect::<Vec<_>>()
                 .join(" OR ");
-            let mut stmt = conn.prepare(
+            let filtre_fts = filtre_projections.replace("node_id", "i.node_id");
+            let mut stmt = conn.prepare(&format!(
                 "SELECT i.id, i.node_id, i.content, i.importance, COALESCE(i.access_count,0), i.updated_at \
                  FROM items_fts f JOIN items i ON i.id = f.rowid \
                  WHERE f.items_fts MATCH ?1 AND i.status='active' \
-                 AND i.node_id NOT LIKE 'capacities.%' AND i.node_id NOT LIKE 'system.%' \
-                 ORDER BY bm25(items_fts) LIMIT ?2",
-            )?;
+                 AND {filtre_fts} \
+                 ORDER BY bm25(items_fts) LIMIT ?2"
+            ))?;
             let rows = stmt.query_map(rusqlite::params![match_expr, (limit * 3) as i64], |r| {
                 Ok((
                     r.get::<_, i64>(0)?,
@@ -668,7 +1014,15 @@ impl MemoireCognitive for SqliteBackend {
     }
 
     async fn write(&self, item: MemoryItem) -> Result<Value> {
-        let emb_vec = self.embed_opt(&item.content).await;
+        let identite_avant = self.identite_courante();
+        let calibration = self
+            .embedder_courant()
+            .map(|e| e.calibration())
+            .unwrap_or_default();
+        let mut emb_vec = self.embed_opt(&item.content).await;
+        if self.identite_courante() != identite_avant {
+            emb_vec = None; // computed in a space that is no longer the current one
+        }
         // Facts do not rot with time - they rot when REPLACED. At write time:
         // exact duplicate (same node) -> no-op; near-duplicate (cosine > 0.88, same
         // node) -> the OLD version is marked `superseded` (kept for audit, excluded
@@ -719,9 +1073,10 @@ impl MemoireCognitive for SqliteBackend {
                 {
                     let mut stmt = conn.prepare(
                         "SELECT id, node_id, content, embedding FROM items \
-                         WHERE (node_id=?1 OR node_id LIKE ?2) AND status='active' AND embedding IS NOT NULL",
+                         WHERE (node_id=?1 OR node_id LIKE ?2) AND status='active' \
+                         AND embedding IS NOT NULL AND embedding_identity IS ?3",
                     )?;
-                    let rows = stmt.query_map(rusqlite::params![item.node_id, domaine], |r| {
+                    let rows = stmt.query_map(rusqlite::params![item.node_id, domaine, identite_avant], |r| {
                         Ok((
                             r.get::<_, i64>(0)?,
                             r.get::<_, String>(1)?,
@@ -737,10 +1092,16 @@ impl MemoireCognitive for SqliteBackend {
                         // UPDATE (4070→5080) at ~0.71 - updates are a contradiction,
                         // not a similarity, so cosine alone cannot catch them.
                         let sim = cosine(qv, &blob_to_vec(&blob));
-                        let seuil = if node == item.node_id { 0.83 } else { 0.85 };
+                        // Same positions on the model's scale as the historical
+                        // 0.83 / 0.85 / 0.62 (which they equal for nomic).
+                        let seuil = if node == item.node_id {
+                            calibration.seuil_doublon_meme_noeud()
+                        } else {
+                            calibration.seuil_doublon_domaine()
+                        };
                         if sim > seuil {
                             remplaces.push((id, node));
-                        } else if sim >= 0.62 {
+                        } else if sim >= calibration.bande_ambigue() {
                             // AMBIGUITY BAND: moderately similar, might be an update or
                             // just shared vocabulary. Defer to the LLM arbiter (below).
                             ambigus.push((id, content));
@@ -868,10 +1229,21 @@ impl MemoireCognitive for SqliteBackend {
             })
             .optional()?
             .ok_or_else(|| anyhow!("unknown item: {item_id}"))?;
+        // New content, new vector or none: the old one described another text.
+        // A vectorizer write-back racing this update is refused by its content
+        // check, and the change of content is what wakes it to redo the item.
+        let identite = self.identite_courante();
+        let (emb, identite) = match (emb, identite) {
+            (Some(v), Some(i)) => (Some(v), Some(i)),
+            _ => (None, None),
+        };
+        let sans_vecteur = emb.is_none();
         conn.execute(
-            "UPDATE items SET content=?1, embedding=?2, updated_at=?3 WHERE id=?4",
-            rusqlite::params![content, emb, now(), id],
+            "UPDATE items SET content=?1, embedding=?2, embedding_identity=?3, embedding_error=NULL, updated_at=?4 WHERE id=?5",
+            rusqlite::params![content, emb, identite, now(), id],
         )?;
+        let _ = sans_vecteur;
+        self.reveil.notify_one();
         refresh_fts_row(&conn, id, &existing.0, content, &existing.1)?;
         conn.execute(
             "INSERT INTO mutations(op,node_id,content,ts) VALUES(?1,?2,?3,?4)",
@@ -932,6 +1304,7 @@ impl MemoireCognitive for SqliteBackend {
             .ok_or_else(|| anyhow!("unknown or already deleted item: {item_id}"))?;
         conn.execute("UPDATE items SET status='deleted' WHERE id=?1", [id])?;
         conn.execute("DELETE FROM items_fts WHERE rowid=?1", [id])?;
+        self.reveil.notify_one(); // one memory fewer to count
         conn.execute(
             "INSERT INTO mutations(op,node_id,content,ts,src) VALUES(?1,?2,?3,?4,?5)",
             rusqlite::params![
@@ -982,6 +1355,7 @@ impl MemoireCognitive for SqliteBackend {
             rusqlite::params![new_status, id],
         )?;
         refresh_fts_row(&conn, id, &existing.0, &existing.1, new_status)?;
+        self.reveil.notify_one(); // an accepted proposal may lack a vector
         conn.execute(
             "INSERT INTO mutations(op,node_id,content,ts) VALUES(?1,?2,?3,?4)",
             rusqlite::params![
@@ -1610,33 +1984,28 @@ impl MemoireCognitive for SqliteBackend {
         self.poser_arbitre(arbitre);
     }
 
+    /// One bounded, sequential pass. The continuous version lives in
+    /// [`crate::Vectoriseur`]; this stays for callers that want a synchronous
+    /// catch-up (tests, tools) and uses the same guarded write-back.
     async fn backfill_embeddings(&self, max: usize) -> Result<usize> {
-        if self.embedder.is_none() {
+        let (Some(embedder), Some(identite)) = (self.embedder_courant(), self.identite_courante())
+        else {
             return Ok(0);
-        }
-        // Collect under the lock, embed WITHOUT the lock (network awaits), update after.
-        let manquants: Vec<(i64, String)> = {
-            let conn = self.conn.lock().unwrap();
-            let mut stmt = conn.prepare(
-                "SELECT id, content FROM items \
-                 WHERE status='active' AND embedding IS NULL LIMIT ?1",
-            )?;
-            let rows = stmt.query_map(rusqlite::params![max as i64], |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-            })?;
-            rows.filter_map(|r| r.ok()).collect()
         };
+        let generation = self.generation();
         let mut faits = 0usize;
-        for (id, content) in manquants {
-            let Some(v) = self.embed_opt(&content).await else {
-                break; // embedder down (breaker open): retry another day
-            };
-            let conn = self.conn.lock().unwrap();
-            conn.execute(
-                "UPDATE items SET embedding=?1 WHERE id=?2",
-                rusqlite::params![vec_to_blob(&v), id],
-            )?;
-            faits += 1;
+        for element in self.lot_a_vectoriser(max) {
+            match embedder.embed(&element.content).await {
+                Ok(v) => {
+                    if self.enregistrer_vecteur(&element, &identite, generation, &v) {
+                        faits += 1;
+                    }
+                }
+                Err(e) => match crate::embed::nature_erreur(&e) {
+                    crate::embed::EmbedErreur::Element(m) => self.noter_echec_element(element.id, &m),
+                    crate::embed::EmbedErreur::Indisponible(_) => break,
+                },
+            }
         }
         Ok(faits)
     }

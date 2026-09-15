@@ -332,6 +332,8 @@ impl Abeille for SkillList {
                 depth: None,
                 limit: Some(limit.min(u8::MAX as usize) as u8),
                 sans_trace: false,
+                // Skills live in the catalog projection.
+                inclure_projections: true,
             };
             match self.mem.search("type: skill", opts).await {
                 Ok(pack) => {

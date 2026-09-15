@@ -1626,6 +1626,7 @@ impl but::Source for SourcePont {
                     depth: None,
                     limit: Some(8),
                     sans_trace: true, // hebbian level 2: weight added after use, via renforcer()
+                    ..Default::default()
                 },
             )
             .await

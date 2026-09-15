@@ -21,11 +21,16 @@ mod embed;
 mod native;
 mod sidecar;
 mod sqlite;
+mod vectoriseur;
 pub use curator::{maybe_run_curator, Curator, CuratorState};
-pub use embed::{cosine, Embedder, HttpEmbedder, OllamaEmbedder};
+pub use embed::{
+    cosine, mesurer_calibration, nature_erreur, Calibration, EmbedErreur, Embedder, HttpEmbedder,
+    OllamaEmbedder, SanteEmbedder,
+};
 pub use native::NativeBackend;
 pub use sidecar::{SidecarBackend, SidecarConfig};
-pub use sqlite::SqliteBackend;
+pub use sqlite::{ComptesEmbeddings, ElementAVectoriser, SqliteBackend};
+pub use vectoriseur::{EtatEmbeddings, Moteur, OptionsVectoriseur, Phase, Vectoriseur};
 
 /// A memory item to write into the cognitive map.
 ///
@@ -106,6 +111,12 @@ pub struct SearchOpts {
     /// only the items whose content actually irrigated the final answer, so
     /// noise recalled over and over stops climbing the ranking by itself.
     pub sans_trace: bool,
+    /// Also search the system projections (`capacities.*`, `system.*`: the
+    /// skills catalog, prompts). The agent's recall leaves them out - their big,
+    /// same-shaped bodies drowned real facts and they have their own injection
+    /// channels - but a person browsing the Memory page expects to find a skill
+    /// by its name. Default: false (the agent's behaviour).
+    pub inclure_projections: bool,
 }
 
 /// Search result: the raw "context pack" returned by the engine,

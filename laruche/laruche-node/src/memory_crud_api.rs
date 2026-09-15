@@ -32,6 +32,9 @@ pub(crate) async fn api_memory_search(
                 depth: None,
                 limit: Some(limit),
                 sans_trace: false,
+                // A person searching the page expects to find a skill or a tool
+                // by name; only the agent's recall leaves the catalog out.
+                inclure_projections: true,
             },
         )
         .await

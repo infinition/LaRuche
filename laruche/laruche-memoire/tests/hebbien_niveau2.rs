@@ -56,6 +56,7 @@ async fn recall_sans_trace_puis_renforcer_cible() {
                 depth: None,
                 limit: Some(5),
                 sans_trace: true,
+                ..Default::default()
             },
         )
         .await
@@ -79,6 +80,7 @@ async fn recall_sans_trace_puis_renforcer_cible() {
                 depth: None,
                 limit: Some(5),
                 sans_trace: false,
+                ..Default::default()
             },
         )
         .await

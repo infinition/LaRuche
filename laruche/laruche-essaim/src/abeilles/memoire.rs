@@ -64,6 +64,7 @@ impl Abeille for MemoireSearch {
             depth: None,
             limit: args["limit"].as_u64().map(|l| l as u8),
             sans_trace: false,
+            ..Default::default()
         };
         match self.mem.search(query, opts).await {
             Ok(pack) => {

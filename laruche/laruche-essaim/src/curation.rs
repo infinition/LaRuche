@@ -131,6 +131,7 @@ pub async fn detecter_contradictions(
                 depth: None,
                 limit: Some(5),
                 sans_trace: false,
+                ..Default::default()
             },
         )
         .await?;
@@ -435,6 +436,7 @@ async fn trouver_skill_existant(
                 depth: Some(2),
                 limit: Some(5),
                 sans_trace: false,
+                ..Default::default()
             },
         )
         .await?;

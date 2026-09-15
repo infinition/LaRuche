@@ -534,6 +534,7 @@ async fn assembler_working_set(
                 depth: None,
                 limit: Some(16),
                 sans_trace: true, // hebbian level 2: weight added after use, via renforcer()
+                ..Default::default()
             },
         )
         .await
@@ -1253,6 +1254,9 @@ async fn recuperer_abeilles_pertinentes(
                 depth: Some(2),
                 limit: Some(20),
                 sans_trace: false,
+                // The catalog IS what this looks for: the recall's default filter
+                // (no projections) would return nothing here.
+                inclure_projections: true,
             },
         )
         .await
@@ -1456,6 +1460,9 @@ async fn recuperer_skills_pertinents(
                 depth: Some(2),
                 limit: Some(8),
                 sans_trace: false,
+                // The catalog IS what this looks for: the recall's default filter
+                // (no projections) would return nothing here.
+                inclure_projections: true,
             },
         )
         .await
