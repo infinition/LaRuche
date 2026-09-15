@@ -21,6 +21,10 @@ mod apps;
 mod arbitre_memoire;
 mod auth_api;
 mod auth_user;
+mod embeddings_config;
+mod modeles_api;
+mod moteur_local_api;
+mod reglages_moteur;
 mod background;
 mod blueprints_api;
 mod changes_api;
@@ -1127,6 +1131,25 @@ async fn main() -> Result<()> {
     // SqliteBackend est compile dans le binaire de toute facon: le defaut ne coute rien
     // et correspond a ce que tout le monde attend. Le mode volatile reste accessible,
     // mais il faut desormais le demander.
+    // The shipped engine's manager: created before the memory, whose embedder
+    // may ride on it. The foyer IS the current directory (set at the top).
+    let moteur_local = laruche_local::Gestionnaire::nouveau(
+        std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
+    );
+    match moteur_local.binaire() {
+        Some(b) => info!(chemin = %b.chemin.display(), provenance = ?b.provenance, version = ?b.version, acceleration = b.acceleration, "local engine: llama-server found"),
+        None => info!("local engine: no llama-server found (LaRuche local provider unavailable until one is installed)"),
+    }
+    let modeles_locaux = Arc::new(laruche_local::DossierModeles::ouvrir(moteur_local.foyer()));
+    {
+        // First scan now (the page and the engines read the catalog), then a
+        // light one every 10 s so a file dropped in the folder shows up.
+        let d = modeles_locaux.clone();
+        let _ = d.scanner();
+        laruche_local::modeles::surveiller(d, std::time::Duration::from_secs(10));
+    }
+    let telechargements = laruche_local::Telechargements::nouveau(modeles_locaux.clone());
+    let mut embeddings: Option<Arc<laruche_memoire::Vectoriseur>> = None;
     let memoire: Arc<dyn laruche_memoire::MemoireCognitive> = match std::env::var(
         "LARUCHE_MEMOIRE_BACKEND",
     )
@@ -1138,41 +1161,44 @@ async fn main() -> Result<()> {
             Arc::new(laruche_memoire::NativeBackend::new())
         }
         _ => {
-            // Embedder ALWAYS wired (semantic recall by default): LARUCHE_EMBED_URL
-            // (Ollama `/api/embed` OR llama.cpp/OpenAI-compat `/v1/embeddings` -
-            // format auto-detected), falling back to the local Ollama default.
-            // HttpEmbedder opens a circuit breaker when the server is down, so a
-            // missing embedder costs ~nothing and recall degrades to FTS5.
-            let url = std::env::var("LARUCHE_EMBED_URL")
-                .ok()
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| "http://127.0.0.1:11434".to_string());
-            let model = std::env::var("LARUCHE_EMBED_MODEL")
-                .unwrap_or_else(|_| "nomic-embed-text".to_string());
-            info!(url = %url, model = %model, "memory embedder: semantic recall active (auto-detected format)");
-            Arc::new(
-                laruche_memoire::SqliteBackend::open_with_embedder(
-                    "memoire.db",
-                    Arc::new(laruche_memoire::HttpEmbedder::new(url, model)),
-                )
-                .expect("opening memoire.db (SQLite+FTS5+embeddings)"),
-            )
+            // Embedder wired from the setting saved in the interface, else the
+            // launcher's LARUCHE_EMBED_URL / LARUCHE_EMBED_MODEL, else the local
+            // Ollama default (see `embeddings_config`). Ollama `/api/embed` or
+            // OpenAI-compat `/v1/embeddings` (llama.cpp, LM Studio), format
+            // auto-detected. HttpEmbedder opens a circuit breaker when the server
+            // is down, so a missing embedder costs ~nothing and recall degrades
+            // to FTS5 while the vectorizer waits for it.
+            let (mut cfg_emb, source) = embeddings_config::effective(
+                persistent.embeddings.as_ref(),
+                persistent.embeddings_resolu.as_ref(),
+            );
+            let ancienne_identite = laruche_memoire::SqliteBackend::identite_enregistree("memoire.db");
+            let backend = Arc::new(match cfg_emb.embedder(&moteur_local) {
+                Some(e) => {
+                    info!(url = %cfg_emb.url, model = %cfg_emb.model, source = ?source, identite = %cfg_emb.identite(), "memory embedder: semantic recall active");
+                    laruche_memoire::SqliteBackend::open_with_embedder("memoire.db", e)
+                        .expect("opening memoire.db (SQLite+FTS5+embeddings)")
+                }
+                None => {
+                    info!("memory embedder: none configured, keyword recall only");
+                    laruche_memoire::SqliteBackend::open("memoire.db")
+                        .expect("opening memoire.db (SQLite+FTS5)")
+                }
+            });
+            // Vectors left by the previous identity scheme (or a provisional
+            // identity) for this same model are valid: re-tag, do not rebuild.
+            embeddings_config::reconcilier_au_demarrage(&backend, &moteur_local, ancienne_identite, &mut cfg_emb);
+            // Continuous vectorizer: every memory written while the embedding
+            // server was down (or before the model changed) gets its vector as
+            // soon as the server answers, in bounded batches, with a bounded
+            // backoff - no restart, no page to open, no 500-item cap.
+            embeddings = Some(laruche_memoire::Vectoriseur::lancer(
+                backend.clone(),
+                laruche_memoire::OptionsVectoriseur::default(),
+            ));
+            backend
         }
     };
-    // Backfill: items written while the embedder was down get their embeddings
-    // (semantic recall would otherwise never see them). Deferred a little so the
-    // local embed server has time to come up; the breaker makes failures cheap.
-    {
-        let mem_bf = memoire.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_secs(20)).await;
-            if let Ok(n) = mem_bf.backfill_embeddings(500).await {
-                if n > 0 {
-                    info!(items = n, "memory: missing embeddings backfilled");
-                }
-            }
-        });
-    }
     // Write-time contradiction arbiter (aux LLM): resolves near-miss updates cosine
     // cannot (e.g. "4070 Ti" -> "5080" ~0.71). No-op on backends without arbiter support;
     // any LLM failure keeps both facts (never destructive). Opt-out via LARUCHE_MEMOIRE_ARBITRE=0.
@@ -1595,6 +1621,12 @@ async fn main() -> Result<()> {
             essaim_config
         }),
         memoire,
+        embeddings,
+        embeddings_config: RwLock::new(persistent.embeddings.clone()),
+        embeddings_resolu: RwLock::new(persistent.embeddings_resolu.clone()),
+        moteur_local: moteur_local.clone(),
+        modeles_locaux: modeles_locaux.clone(),
+        telechargements: telechargements.clone(),
         essaim_sessions: sessions_arc.clone(),
         active_context_stats: Arc::new(RwLock::new(HashMap::new())),
         runs_actifs: Arc::new(RwLock::new(HashMap::new())),
@@ -1675,6 +1707,15 @@ async fn main() -> Result<()> {
     background::spawn_kanban_todo_sweeper(&state);
 
     background::spawn_idle_dream(&state);
+    background::spawn_embeddings_events(&state);
+    embeddings_config::spawn_affinage(&state);
+    moteur_local_api::spawn_evenements_moteur(&state);
+    moteur_local_api::spawn_demarrage_embeddings(&state);
+    modeles_api::spawn_evenements_telechargements(&state);
+    // The "LaRuche local" chat provider: the essaim asks the node where a
+    // model is served; the node starts the engine for it.
+    moteur_local_api::installer_resolveur(&state);
+    moteur_local_api::spawn_synchronisation_profil(&state);
 
     okf_git::spawn_okf_git(&state);
 
@@ -1683,6 +1724,10 @@ async fn main() -> Result<()> {
     tokio::spawn(async move {
         if tokio::signal::ctrl_c().await.is_ok() {
             info!("Shutting down: saving persistent state...");
+            if let Some(v) = &shutdown_state.embeddings {
+                v.arreter(); // nothing written after this point
+            }
+            shutdown_state.moteur_local.arreter_tout().await; // no orphan engine
             save_persistent_state(&shutdown_state).await;
             std::process::exit(0);
         }
@@ -1793,6 +1838,7 @@ async fn main() -> Result<()> {
         }
 
         // TUI exited: save state and shutdown
+        tui_state.moteur_local.arreter_tout().await;
         save_persistent_state(&tui_state).await;
     } else {
         // --no-tui mode: spawn the server, and the system tray where one exists.
@@ -1843,6 +1889,7 @@ async fn main() -> Result<()> {
             info!("Ctrl+C received: shutting down...");
         }
 
+        save_state.moteur_local.arreter_tout().await;
         save_persistent_state(&save_state).await;
     }
 

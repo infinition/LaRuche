@@ -36,6 +36,7 @@ toml = "0.8"
 laruche-essaim = { path = "../laruche-essaim" }
 laruche-skills = { path = "../laruche-skills" }
 laruche-memoire.workspace = true
+laruche-local.workspace = true
 futures-util = "0.3"
 which = "7"
 axum-server.workspace = true

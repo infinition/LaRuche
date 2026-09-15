@@ -220,6 +220,7 @@ pub(crate) async fn api_onboarding(State(state): State<Arc<AppState>>) -> Json<s
     // proves little beyond the key being present.
     let ec = state.essaim_config.read().await;
     let modele = ec.model.clone();
+    let provider = ec.provider.clone();
     let est_ollama = matches!(ec.provider.as_str(), "ollama" | "");
     let (nom_backend, url_sonde, aide): (String, Option<String>, String) = match ec.provider.as_str()
     {
@@ -254,6 +255,9 @@ pub(crate) async fn api_onboarding(State(state): State<Arc<AppState>>) -> Json<s
         ),
         "anthropic" => ("Anthropic".into(), None, String::new()),
         "codex" => ("ChatGPT Codex".into(), None, String::new()),
+        // The shipped engine has no address to probe: it is "reachable" when a
+        // llama-server binary exists and the chosen file is in the folder.
+        "laruche_local" => ("LaRuche local".into(), None, String::new()),
         pair if pair.starts_with("peer:") => ("Swarm node".into(), None, String::new()),
         autre => (
             format!("{autre} (OpenAI-compatible)"),
@@ -296,7 +300,20 @@ pub(crate) async fn api_onboarding(State(state): State<Arc<AppState>>) -> Json<s
         // Hosted provider: configured is as far as we can tell without spending money.
         None => Sonde::Ok,
     };
-    let backend_ok = matches!(sonde, Sonde::Ok);
+    let mut backend_ok = matches!(sonde, Sonde::Ok);
+    let mut instruction_locale: Option<String> = None;
+    if provider == "laruche_local" {
+        let binaire = state.moteur_local.binaire();
+        let dispo = crate::moteur_local_api::modeles_chat_disponibles(&state)
+            .iter()
+            .any(|m| crate::moteur_local_api::nom_de_modele_chat(m) == modele);
+        backend_ok = binaire.is_some() && dispo;
+        instruction_locale = Some(match (binaire, dispo) {
+            (None, _) => "No llama-server engine found: install llama.cpp or set LARUCHE_LLAMA_SERVER (Settings > Models & Providers > Local engine).".to_string(),
+            (Some(_), false) => format!("The model \"{modele}\" is not in the models folder (Settings > Local models)."),
+            (Some(b), true) => format!("Built-in engine ready ({}), started on demand for {modele}.", b.version.clone().unwrap_or_else(|| "llama-server".into())),
+        });
+    }
     steps.push(serde_json::json!({
         "step": 1, "title": format!("LLM backend - {nom_backend}"),
         "done": backend_ok,
@@ -306,6 +323,7 @@ pub(crate) async fn api_onboarding(State(state): State<Arc<AppState>>) -> Json<s
         // Chaque issue a sa phrase, parce que chacune demande un geste different:
         // corriger l'adresse, corriger la cle, ou ne rien faire.
         "instruction": match (&url_sonde, &sonde) {
+            _ if instruction_locale.is_some() => instruction_locale.clone().unwrap_or_default(),
             (Some(u), Sonde::Ok) => format!("Connected to {u}"),
             (Some(u), Sonde::Refuse(401)) | (Some(u), Sonde::Refuse(403)) => format!(
                 "{u} answers, but refuses the API key. The address is right: check the                  key in Settings > Providers."
@@ -334,21 +352,24 @@ pub(crate) async fn api_onboarding(State(state): State<Arc<AppState>>) -> Json<s
     // `done: false` stub. We ask for an actual vector through the same client the
     // memory uses (HttpEmbedder: Ollama `/api/embed` or llama.cpp `/v1/embeddings`,
     // format auto-detected), so the check reflects the truth whatever the backend.
-    let embed_url = std::env::var("LARUCHE_EMBED_URL")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "http://127.0.0.1:11434".to_string());
-    let embed_model = std::env::var("LARUCHE_EMBED_MODEL")
-        .unwrap_or_else(|_| "nomic-embed-text".to_string());
-    let embed_ok = {
-        use laruche_memoire::Embedder;
-        laruche_memoire::HttpEmbedder::new(&embed_url, &embed_model)
-            .embed("ping")
-            .await
-            .map(|v| !v.is_empty())
-            .unwrap_or(false)
+    // The configuration in force: the setting, else the launcher's environment,
+    // else the default (same resolution as the memory itself).
+    let (cfg_emb, _source) = crate::embeddings_config::effective_de(&state).await;
+    let embed_url = cfg_emb.url.clone();
+    let embed_model = cfg_emb.model.clone();
+    let embed_ok = match cfg_emb.embedder(&state.moteur_local) {
+        Some(e) => e.embed("ping").await.map(|v| !v.is_empty()).unwrap_or(false),
+        None => false,
     };
-    steps.push(serde_json::json!({
+    // With a local engine at hand, the fix is one click: the light embedding
+    // model (139 MiB) run by LaRuche itself. Without one, the old advice.
+    let moteur_local = state.moteur_local.binaire().is_some();
+    let nomic_present = state
+        .modeles_locaux
+        .liste()
+        .iter()
+        .any(|m| m.fichier == "nomic-embed-text-v1.5.Q8_0.gguf" && m.etat == laruche_local::EtatFichier::Disponible);
+    let mut etape3 = serde_json::json!({
         "step": 3, "title": "Embeddings Model (RAG)",
         "done": embed_ok,
         "section": "providers",
@@ -356,11 +377,25 @@ pub(crate) async fn api_onboarding(State(state): State<Arc<AppState>>) -> Json<s
         // for a feature they may not want.
         "optional": true,
         "instruction": if embed_ok {
-            format!("Semantic memory active: {embed_model} @ {embed_url}")
+            if cfg_emb.est_local() {
+                format!("Semantic memory active: {} on the built-in engine", cfg_emb.nom_modele())
+            } else {
+                format!("Semantic memory active: {embed_model} @ {embed_url}")
+            }
+        } else if moteur_local {
+            "Optional. Lets the memory find a note worded differently from your question. LaRuche can run a light embedding model itself (Nomic Embed, 139 MB, no Ollama needed); a chat model is a separate choice.".to_string()
         } else {
             format!("Optional. Without it LaRuche still works and still writes to memory, but recall is keyword-only: it cannot find a note worded differently from your question. Enable with lancer_embeddings.bat, or: ollama pull {embed_model}")
         },
-    }));
+    });
+    if !embed_ok && moteur_local {
+        etape3["action"] = serde_json::json!({
+            "kind": "activer_embeddings_local",
+            "taille_mio": 139,
+            "deja_present": nomic_present,
+        });
+    }
+    steps.push(etape3);
 
     // 4. Voice services? REAL probe: GET /health on the URLs the runtime
     // resolves (local defaults + mesh discovery), like the embeddings check.

@@ -66,6 +66,92 @@ pub(crate) async fn api_memory_stats(State(state): State<Arc<AppState>>) -> Json
     )
 }
 
+/// GET /api/memory/embeddings[?sonder=1] - real state of the memory's vectors:
+/// coverage counted in the base for the current model, and availability of the
+/// embedding service, kept apart (a 100% vectorized memory with a stopped
+/// server still cannot embed a new question). `sonder=1` makes one tiny real
+/// call to the service when the last contact is old, so the Memory page shows
+/// the truth when it opens without anyone polling the server in the background.
+pub(crate) async fn api_memory_embeddings(
+    State(state): State<Arc<AppState>>,
+    axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String, String>>,
+) -> Json<serde_json::Value> {
+    let Some(v) = &state.embeddings else {
+        return Json(serde_json::json!({
+            "supporte": false,
+            "phase": "sans_embedder",
+            "moteur": "inconnu",
+        }));
+    };
+    let sonder = q.get("sonder").map(|s| s == "1" || s == "true").unwrap_or(false);
+    if sonder {
+        let etat = v.etat();
+        let age = etat
+            .moteur_verifie_ts
+            .map(|t| chrono::Utc::now().timestamp() - t)
+            .unwrap_or(i64::MAX);
+        // A contact younger than a minute is fresh enough; only an idle service
+        // (nothing pending, so the loop has not talked to it) gets probed.
+        if etat.phase != laruche_memoire::Phase::SansEmbedder
+            && etat.phase != laruche_memoire::Phase::EnCours
+            && age > 60
+        {
+            let _ = v.verifier_moteur().await;
+        }
+    }
+    let mut out = composer_etat_embeddings(&state, &v.etat()).await;
+    out["erreurs"] = serde_json::json!(erreurs_embeddings(&state, 20));
+    Json(out)
+}
+
+/// The vectorizer's state plus what only the node knows: which mode is in
+/// force and, on the shipped engine, its phase (starting, loading the model,
+/// stopped by the user...), which then overrides the service availability. The
+/// API and the event relay both go through here, so the page never sees two
+/// different truths.
+pub(crate) async fn composer_etat_embeddings(state: &Arc<AppState>, etat: &laruche_memoire::EtatEmbeddings) -> serde_json::Value {
+    let mut out = serde_json::to_value(etat).unwrap_or_default();
+    out["supporte"] = serde_json::json!(true);
+    let cfg = crate::embeddings_config::effective_de(state).await.0;
+    if cfg.est_local() {
+        let moteur = state.moteur_local.etat(laruche_local::Role::Embeddings);
+        if moteur.phase != laruche_local::Phase::Pret {
+            // The engine's phase is the truth here: a fresh "last contact" from
+            // before a stop must not read as "search by meaning available".
+            out["moteur"] = serde_json::json!("indisponible");
+        }
+        out["moteur_local"] = serde_json::to_value(moteur).unwrap_or_default();
+        out["moteur_local_arret_manuel"] = serde_json::json!(state.moteur_local.est_arrete_manuellement(laruche_local::Role::Embeddings));
+    }
+    out["mode"] = serde_json::json!(cfg.mode);
+    out
+}
+
+fn erreurs_embeddings(state: &Arc<AppState>, limite: usize) -> Vec<serde_json::Value> {
+    // Only the SQLite backend records per-item refusals; reached through the
+    // vectorizer's backend rather than a downcast of the trait object.
+    state
+        .embeddings
+        .as_ref()
+        .map(|v| v.erreurs(limite))
+        .unwrap_or_default()
+}
+
+/// POST /api/memory/embeddings/reprendre - the user's "retry / resume": clears
+/// the items the model refused, closes the breaker, runs a pass now. Automatic
+/// resumption after an outage does not need this; it is for a refusal that the
+/// user thinks was transient, or to stop waiting for the scheduled retry.
+pub(crate) async fn api_memory_embeddings_reprendre(
+    State(state): State<Arc<AppState>>,
+) -> Json<serde_json::Value> {
+    let Some(v) = &state.embeddings else {
+        return Json(serde_json::json!({ "ok": false, "error": "embeddings unsupported by this backend" }));
+    };
+    v.reprendre();
+    let moteur = v.verifier_moteur().await;
+    Json(serde_json::json!({ "ok": true, "moteur": moteur }))
+}
+
 /// GET /api/memory/mutations?limit=50 - audit log of recent memory mutations.
 pub(crate) async fn api_memory_mutations(
     State(state): State<Arc<AppState>>,

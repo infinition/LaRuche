@@ -809,6 +809,9 @@ pub async fn provider_chat_stream_effort(
         }
     }
     match provider {
+        PROVIDER_LARUCHE_LOCAL => {
+            laruche_local_chat_stream(model, messages, temperature, max_tokens, tools, effort).await
+        }
         "openai" | "miel" => {
             openai_chat_stream(
                 model,
@@ -887,6 +890,87 @@ pub async fn provider_chat_stream_effort(
         }
         _ => ollama_chat_stream(ollama_url, model, messages, temperature, max_tokens, tools).await,
     }
+}
+
+// ─── LaRuche local (the shipped llama.cpp engine) ───────────────────────────
+//
+// The provider that needs no address: the node's engine manager starts (or
+// keeps) a llama-server for the requested model and tells where it listens.
+// The essaim never sees a port or a process; it only asks "where is model X
+// served?" and speaks OpenAI wire format to the answer. The resolver is
+// installed by the node at boot (same pattern as the mesh signer).
+
+/// Result of resolving a local model: the base URL of the engine that serves
+/// it and the alias the API answers to.
+pub struct ServeurLocal {
+    pub base: String,
+    pub alias: String,
+}
+
+/// What the essaim asks for: a model, and whether the request carries images
+/// (the node then refuses early, in words, a model with no vision projector,
+/// instead of letting the engine reject the request).
+pub struct DemandeLocale {
+    pub modele: String,
+    pub avec_images: bool,
+}
+
+pub type ResolveurLocal = std::sync::Arc<
+    dyn Fn(DemandeLocale) -> Pin<Box<dyn std::future::Future<Output = std::result::Result<ServeurLocal, String>> + Send>>
+        + Send
+        + Sync,
+>;
+static RESOLVEUR_LOCAL: std::sync::OnceLock<ResolveurLocal> = std::sync::OnceLock::new();
+pub fn set_resolveur_local(r: ResolveurLocal) {
+    let _ = RESOLVEUR_LOCAL.set(r);
+}
+
+/// The provider id of the shipped engine, as stored in profiles.
+pub const PROVIDER_LARUCHE_LOCAL: &str = "laruche_local";
+
+async fn laruche_local_chat_stream(
+    model: &str,
+    messages: &[serde_json::Value],
+    temperature: f32,
+    max_tokens: u32,
+    tools: Option<&[serde_json::Value]>,
+    effort: Effort<'_>,
+) -> Result<Pin<Box<dyn Stream<Item = OllamaChunk> + Send>>> {
+    let Some(resolveur) = RESOLVEUR_LOCAL.get() else {
+        return Err(anyhow::anyhow!(
+            "LaRuche local: the engine manager is not available in this process"
+        ));
+    };
+    // The resolver's message is already the user-facing sentence (translated
+    // by the node: engine starting failed, model missing, out of memory...).
+    let avec_images = messages.iter().any(|m| {
+        m.get("attachments")
+            .and_then(|a| a.as_array())
+            .map(|a| a.iter().any(|x| x["kind"].as_str() == Some("image")))
+            .unwrap_or(false)
+    });
+    // A configuration problem, not a transport hiccup: 422 makes the retry
+    // loop stop at once instead of trying the same impossible start three times.
+    let serveur = resolveur(DemandeLocale { modele: model.to_string(), avec_images })
+        .await
+        .map_err(|m| {
+            anyhow::anyhow!(ProviderError {
+                status: 422,
+                body: m,
+                retry_after: None,
+            })
+        })?;
+    openai_chat_stream(
+        &serveur.alias,
+        messages,
+        temperature,
+        max_tokens,
+        "",
+        Some(&serveur.base),
+        tools,
+        effort,
+    )
+    .await
 }
 
 // ─── Signer mesh ────────────────────────────────────────────────────────────

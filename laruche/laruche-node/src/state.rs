@@ -159,6 +159,16 @@ pub(crate) struct PersistentState {
     /// Optional model used by cognitive-memory enrichment.
     #[serde(default)]
     pub(crate) review_model: Option<String>,
+    /// Embedding model of the memory, as chosen in the settings. Absent: the
+    /// environment (launchers) or the default apply, see `embeddings_config`.
+    #[serde(default)]
+    pub(crate) embeddings: Option<crate::embeddings_config::EmbeddingsConfig>,
+    /// What the node learned about the last embedding model it met (dimension,
+    /// digest, calibration), keyed by url+model inside. Kept apart from the
+    /// setting so a launcher-provided configuration stays the launcher's: it is
+    /// completed, never silently turned into a saved choice.
+    #[serde(default)]
+    pub(crate) embeddings_resolu: Option<crate::embeddings_config::EmbeddingsConfig>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -382,6 +392,19 @@ pub(crate) struct AppState {
     pub(crate) essaim_registry: Arc<AbeilleRegistry>,
     pub(crate) essaim_config: RwLock<EssaimConfig>,
     pub(crate) memoire: Arc<dyn laruche_memoire::MemoireCognitive>,
+    /// Background vectorizer of the SQLite memory (None on the volatile and
+    /// sidecar backends, which have no embeddings to keep up).
+    pub(crate) embeddings: Option<Arc<laruche_memoire::Vectoriseur>>,
+    /// The saved embedding setting (None: environment or default in force).
+    pub(crate) embeddings_config: RwLock<Option<crate::embeddings_config::EmbeddingsConfig>>,
+    /// Learned facts about the effective model (see `PersistentState::embeddings_resolu`).
+    pub(crate) embeddings_resolu: RwLock<Option<crate::embeddings_config::EmbeddingsConfig>>,
+    /// The llama.cpp engines LaRuche drives (chat, embeddings).
+    pub(crate) moteur_local: Arc<laruche_local::Gestionnaire>,
+    /// `<foyer>/models`: the GGUF files, scanned and described.
+    pub(crate) modeles_locaux: Arc<laruche_local::DossierModeles>,
+    /// The model download queue.
+    pub(crate) telechargements: Arc<laruche_local::Telechargements>,
     pub(crate) essaim_sessions: Arc<RwLock<HashMap<Uuid, Session>>>,
     pub(crate) active_context_stats: Arc<RwLock<HashMap<Uuid, ActiveContextStats>>>,
     /// De quoi arreter le run d'une session, depuis N'IMPORTE quelle connexion.
@@ -633,6 +656,8 @@ pub(crate) async fn save_persistent_state(state: &Arc<AppState>) {
         fallback_models: Some(state.essaim_config.read().await.fallback_models.clone()),
         review_model: state.essaim_config.read().await.review_model.clone(),
         home_channel: state.essaim_config.read().await.home_channel.clone(),
+        embeddings: state.embeddings_config.read().await.clone(),
+        embeddings_resolu: state.embeddings_resolu.read().await.clone(),
     };
     drop(logs);
     drop(dm);

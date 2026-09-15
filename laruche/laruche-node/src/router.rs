@@ -179,6 +179,49 @@ pub(crate) fn build_router(state: Arc<AppState>) -> Router {
             get(feed_api::api_system_prompt_defaults),
         )
         .route("/api/memory/stats", get(memory_api::api_memory_stats))
+        .route("/api/memory/embeddings", get(memory_api::api_memory_embeddings))
+        .route(
+            "/api/memory/embeddings/reprendre",
+            post(memory_api::api_memory_embeddings_reprendre),
+        )
+        .route(
+            "/api/memory/embeddings/config",
+            get(embeddings_config::api_get)
+                .post(embeddings_config::api_set)
+                .delete(embeddings_config::api_reset),
+        )
+        .route(
+            "/api/memory/embeddings/config/tester",
+            post(embeddings_config::api_tester),
+        )
+        .route(
+            "/api/memory/embeddings/modeles",
+            post(embeddings_config::api_modeles),
+        )
+        .route("/api/local/moteur", get(moteur_local_api::api_get))
+        .route("/api/local/moteur/redetecter", post(moteur_local_api::api_redetecter))
+        .route("/api/local/moteur/:role/journal", get(moteur_local_api::api_journal))
+        .route("/api/local/moteur/:role/arreter", post(moteur_local_api::api_arreter))
+        .route("/api/local/moteur/:role/demarrer", post(moteur_local_api::api_demarrer))
+        .route("/api/local/modeles", get(modeles_api::api_liste))
+        .route("/api/local/modeles/importer", post(modeles_api::api_importer))
+        .route("/api/local/modeles/ouvrir-dossier", post(modeles_api::api_ouvrir_dossier))
+        .route("/api/local/modeles/:id/supprimer", post(modeles_api::api_supprimer))
+        .route("/api/local/modeles/:id/projecteur", post(modeles_api::api_projecteur))
+        .route("/api/local/modeles/:id/verifier-projecteur", post(modeles_api::api_verifier_projecteur))
+        .route("/api/local/modeles/:id/role", post(modeles_api::api_role))
+        .route("/api/local/modeles/:id/utiliser-embeddings", post(modeles_api::api_utiliser_embeddings))
+        .route("/api/local/modeles/:id/retelecharger", post(modeles_api::api_retelecharger))
+        .route(
+            "/api/local/modeles/:id/reglages",
+            get(modeles_api::api_reglages_get).post(modeles_api::api_reglages_set),
+        )
+        .route("/api/local/recommandations", get(modeles_api::api_recommandations))
+        .route("/api/local/activer-embeddings-recommande", post(modeles_api::api_activer_embeddings_recommande))
+        .route("/api/local/telechargements", get(modeles_api::api_telechargements))
+        .route("/api/local/telechargements/catalogue", post(modeles_api::api_telecharger_catalogue))
+        .route("/api/local/telechargements/url", post(modeles_api::api_telecharger_url))
+        .route("/api/local/telechargements/:id/:action", post(modeles_api::api_telechargement_action))
         .route("/api/memory/mutations", get(memory_api::api_memory_mutations))
         .route("/api/memory/export_okf", get(memory_api::api_memory_export_okf))
         .route("/api/memory/export.zip", get(memory_api::api_memory_export_zip))

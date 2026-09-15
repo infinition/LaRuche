@@ -1174,6 +1174,48 @@ pub(crate) fn spawn_kanban_dispatcher(state: &Arc<AppState>) {
     });
 }
 
+/// Relays the vectorizer's state to the event bus (kind `SystemStatus`, actor
+/// `embeddings`), which the dashboard already polls: the Memory page follows the
+/// rebuild without its own polling. Phase changes go out at once; progress
+/// inside a phase is coalesced to one event per second so a fast model does not
+/// flood the bus with one event per item.
+pub(crate) fn spawn_embeddings_events(state: &Arc<AppState>) {
+    let Some(vectoriseur) = state.embeddings.clone() else {
+        return;
+    };
+    let state = state.clone();
+    tokio::spawn(async move {
+        let mut rx = vectoriseur.abonner();
+        let mut derniere_phase: Option<laruche_memoire::Phase> = None;
+        let mut dernier_envoi = std::time::Instant::now() - std::time::Duration::from_secs(2);
+        loop {
+            if rx.changed().await.is_err() {
+                return;
+            }
+            let etat = rx.borrow_and_update().clone();
+            let changement_phase = derniere_phase != Some(etat.phase);
+            if !changement_phase && dernier_envoi.elapsed() < std::time::Duration::from_secs(1) {
+                // Progress within the same phase: wait for the next tick, but
+                // do not lose the last one (the loop re-reads on next change).
+                tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+            }
+            let etat = rx.borrow_and_update().clone();
+            derniere_phase = Some(etat.phase);
+            dernier_envoi = std::time::Instant::now();
+            let mut payload = crate::memory_api::composer_etat_embeddings(&state, &etat).await;
+            payload["status"] = serde_json::json!("embeddings");
+            let _ = state
+                .events
+                .write()
+                .await
+                .emit(laruche_events::EventKind::SystemStatus, "embeddings", payload);
+            if etat.phase == laruche_memoire::Phase::Arrete {
+                return;
+            }
+        }
+    });
+}
+
 // Background: Dream (auto on inactivity + background review)
 pub(crate) fn spawn_idle_dream(state: &Arc<AppState>) {
     let dream_state = state.clone();
