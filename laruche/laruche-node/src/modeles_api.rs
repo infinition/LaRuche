@@ -200,23 +200,26 @@ pub(crate) async fn api_telecharger_catalogue(
     crate::moteur_local_api::exiger_admin(&state, &headers).await?;
     let cle = corps["cle"].as_str().unwrap_or("");
     let e = laruche_local::catalogue::par_cle(cle).ok_or_else(|| erreur(StatusCode::NOT_FOUND, "unknown catalog entry"))?;
+    let variante = e
+        .variante(corps["quant"].as_str())
+        .ok_or_else(|| erreur(StatusCode::BAD_REQUEST, "unknown quantization for this entry"))?;
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(|e| erreur(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let mut ids = Vec::new();
-    let faits = laruche_local::catalogue::faits_hf(&client, e.depot, e.fichier)
+    let faits = laruche_local::catalogue::faits_hf(&client, e.depot, variante.fichier)
         .await
         .map_err(|e| erreur(StatusCode::BAD_GATEWAY, format!("Hugging Face API: {e}")))?;
     let principal = laruche_local::Reprise {
-        url: laruche_local::catalogue::url_hf(e.depot, e.fichier),
-        nom: e.fichier.to_string(),
+        url: laruche_local::catalogue::url_hf(e.depot, variante.fichier),
+        nom: variante.fichier.to_string(),
         taille_attendue: Some(faits.taille).filter(|t| *t > 0),
         sha256_attendu: faits.sha256,
         etag: None,
         last_modified: None,
         source_catalogue: Some(e.cle.to_string()),
-        libelle: Some(e.nom.to_string()),
+        libelle: Some(format!("{} ({})", e.nom, variante.quant)),
         projecteur_de: None,
     };
     let id_principal = state.telechargements.ajouter(principal).map_err(|e| erreur(StatusCode::CONFLICT, e))?;
@@ -659,12 +662,13 @@ pub(crate) async fn api_recommandations(State(state): State<Arc<AppState>>) -> J
     let ram_libre = m["ram_libre"].as_u64().unwrap_or(ram);
     let vram = m["vram"].as_u64();
     let acceleration = m["acceleration"].as_bool().unwrap_or(false);
-    // Budget in GiB: what is FREE now (the system, the browser and LaRuche's
-    // other engines already take their share), capped by the GPU's memory
-    // when the engine offloads to a discrete card; unified memory (Apple) is
-    // the same pool as the RAM. Minus a 1.5 GiB margin.
+    // Budget in GiB for a model that would run alone: the machine's memory
+    // less 4 GiB for the system and LaRuche, capped by a discrete GPU's
+    // memory (unified memory is the same pool as the RAM). What is free RIGHT
+    // NOW is reported beside it: macOS in particular keeps most memory as
+    // cache, so "free" understates what a model would get.
     let gio = |o: u64| o as f64 / (1024.0 * 1024.0 * 1024.0);
-    let mut budget = (gio(ram_libre) - 1.5).max(0.0);
+    let mut budget = (gio(ram) - 4.0).max(0.0);
     if acceleration {
         if let Some(v) = vram {
             if v < ram {
@@ -672,17 +676,21 @@ pub(crate) async fn api_recommandations(State(state): State<Arc<AppState>>) -> J
             }
         }
     }
+    let libre_gio = gio(ram_libre);
     let presents: Vec<String> = state.modeles_locaux.liste().iter().map(|x| x.fichier.clone()).collect();
     let chat: Vec<serde_json::Value> = laruche_local::catalogue::CATALOGUE
         .iter()
         .filter(|e| e.role == "chat")
         .map(|e| {
-            let besoin = e.taille_mio_approx as f64 / 1024.0 + 2.0; // weights + cache/margin
+            // Judged on the smallest quantization: the one the button picks.
+            let plus_petite = e.variantes.first().map(|v| v.taille_mio_approx).unwrap_or(0);
+            let mmproj_mio = if e.mmproj.is_some() { 900 } else { 0 };
+            let besoin = (plus_petite + mmproj_mio) as f64 / 1024.0 + 2.0; // weights + cache/margin
             let tient = besoin <= budget;
             serde_json::json!({
-                "cle": e.cle, "nom": e.nom, "taille_mio": e.taille_mio_approx, "ram_gio_min": e.ram_gio_min,
+                "cle": e.cle, "nom": e.nom, "taille_mio": plus_petite, "ram_gio_min": e.ram_gio_min,
                 "capacites": e.capacites, "tient": tient, "besoin_gio": (besoin * 10.0).round() / 10.0,
-                "present": presents.contains(&e.fichier.to_string()),
+                "present": e.fichiers().any(|f| presents.contains(&f.to_string())),
             })
         })
         .collect();
@@ -691,13 +699,15 @@ pub(crate) async fn api_recommandations(State(state): State<Arc<AppState>>) -> J
         .filter(|c| c["tient"].as_bool().unwrap_or(false))
         .max_by_key(|c| c["taille_mio"].as_u64().unwrap_or(0))
         .map(|c| c["cle"].clone());
-    let emb = laruche_local::catalogue::par_cle("nomic-embed-text-v1.5-q8").unwrap();
+    let emb = laruche_local::catalogue::par_cle("nomic-embed-text-v1.5").unwrap();
+    let emb_v = emb.variantes.first().unwrap();
     Json(serde_json::json!({
         "materiel": m,
         "budget_gio": (budget * 10.0).round() / 10.0,
+        "libre_gio": (libre_gio * 10.0).round() / 10.0,
         "embeddings": {
-            "cle": emb.cle, "nom": emb.nom, "taille_mio": emb.taille_mio_approx,
-            "present": presents.contains(&emb.fichier.to_string()),
+            "cle": emb.cle, "nom": emb.nom, "taille_mio": emb_v.taille_mio_approx,
+            "present": presents.contains(&emb_v.fichier.to_string()),
         },
         "chat": chat,
         "chat_recommande": recommande,
@@ -717,10 +727,11 @@ pub(crate) async fn api_activer_embeddings_recommande(
     if state.moteur_local.binaire().is_none() {
         return Err(erreur(StatusCode::CONFLICT, "no llama-server engine found on this machine"));
     }
-    let e = laruche_local::catalogue::par_cle("nomic-embed-text-v1.5-q8").unwrap();
+    let e = laruche_local::catalogue::par_cle("nomic-embed-text-v1.5").unwrap();
+    let variante = e.variantes.first().unwrap();
     let d = state.modeles_locaux.clone();
     let liste = tokio::task::spawn_blocking(move || d.scanner()).await.unwrap_or_default();
-    if let Some(m) = liste.iter().find(|m| m.fichier == e.fichier && m.etat == EtatFichier::Disponible) {
+    if let Some(m) = liste.iter().find(|m| m.fichier == variante.fichier && m.etat == EtatFichier::Disponible) {
         let corps = crate::embeddings_config::CorpsConfig {
             mode: crate::embeddings_config::MODE_LOCAL.into(),
             url: String::new(),
@@ -731,12 +742,12 @@ pub(crate) async fn api_activer_embeddings_recommande(
     }
     // Queue, then apply once the file is published.
     let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(20)).build().map_err(|e| erreur(StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let faits = laruche_local::catalogue::faits_hf(&client, e.depot, e.fichier)
+    let faits = laruche_local::catalogue::faits_hf(&client, e.depot, variante.fichier)
         .await
         .map_err(|e| erreur(StatusCode::BAD_GATEWAY, format!("Hugging Face API: {e}")))?;
     let r = laruche_local::Reprise {
-        url: laruche_local::catalogue::url_hf(e.depot, e.fichier),
-        nom: e.fichier.to_string(),
+        url: laruche_local::catalogue::url_hf(e.depot, variante.fichier),
+        nom: variante.fichier.to_string(),
         taille_attendue: Some(faits.taille).filter(|t| *t > 0),
         sha256_attendu: faits.sha256,
         etag: None,
@@ -745,7 +756,7 @@ pub(crate) async fn api_activer_embeddings_recommande(
         libelle: Some(e.nom.to_string()),
         projecteur_de: None,
     };
-    let chemin = state.modeles_locaux.racine().join(e.fichier);
+    let chemin = state.modeles_locaux.racine().join(variante.fichier);
     let id = match state.telechargements.ajouter(r) {
         Ok(id) => id,
         // Already queued (a second click): follow that task instead.
@@ -778,5 +789,5 @@ pub(crate) async fn api_activer_embeddings_recommande(
             Err((_, e)) => tracing::warn!(erreur = %e.0, "first start: could not apply the downloaded embedding model"),
         }
     });
-    Ok(Json(serde_json::json!({ "ok": true, "telechargement": true, "id": id, "taille_mio": e.taille_mio_approx })))
+    Ok(Json(serde_json::json!({ "ok": true, "telechargement": true, "id": id, "taille_mio": variante.taille_mio_approx })))
 }

@@ -1722,7 +1722,7 @@ LaRuche.Settings = (function(){
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('local.recoMachine')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc(fmtOctets(mt.ram)+' RAM · '+(mt.gpu ? mt.gpu+' · ' : '')+(mt.vram ? fmtOctets(mt.vram)+' '+t('local.recoGpuMem')+' · ' : '')+mt.arch+(mt.prudence ? ' · '+t('local.recoNoGpuInfo') : ''))+'</span></div>'+
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('local.recoEmbeddings')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc(reco.embeddings.nom+' · ≈ '+fmtOctets(reco.embeddings.taille_mio*1048576))+(reco.embeddings.present ? ' · '+t('local.dlAlready') : '')+'</span></div>'+
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('local.recoChat')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc(recoChat ? recoChat.nom+' · ≈ '+fmtOctets(recoChat.taille_mio*1048576) : t('local.recoChatNone', {b: reco.budget_gio}))+'</span></div>'+
-        '<div style="font-size:10px;color:var(--text-muted);margin-top:4px">'+t('local.recoNote', {b: reco.budget_gio})+'</div>'+
+        '<div style="font-size:10px;color:var(--text-muted);margin-top:4px">'+t('local.recoNote', {b: reco.budget_gio})+(reco.libre_gio != null ? ' '+t('local.recoFreeNow', {n: reco.libre_gio}) : '')+'</div>'+
       '</div>';
     }
     // Downloads: queue first (what is happening), then the catalog and the URL form.
@@ -1759,16 +1759,23 @@ LaRuche.Settings = (function(){
   function renderCatalogEntry(e){
     var t = LaRuche.i18n.t, esc = LaRuche.Utils.esc;
     var lang = LaRuche.i18n.get();
-    var deja = ((_localModels||{}).modeles||[]).some(function(m){ return m.fichier === e.fichier; });
+    var variantes = e.variantes || [];
+    var fichiers = variantes.map(function(v){ return v.fichier; });
+    var presentes = ((_localModels||{}).modeles||[]).filter(function(m){ return fichiers.indexOf(m.fichier) >= 0; }).map(function(m){ return m.fichier; });
     var enCours = (((_localDl||{}).taches)||[]).some(function(x){ return x.source_catalogue === e.cle && (x.etat === 'en_cours' || x.etat === 'en_attente' || x.etat === 'verification'); });
     var caps = (e.capacites||[]).map(function(c){ return {chat:t('local.capChat'), outils:t('local.capTools'), vision:t('local.capVision'), embeddings:t('local.capEmbeddings')}[c] || c; }).join(' · ');
+    // One button per entry; the quantization is chosen next to it. Sizes are
+    // approximate here; the exact one comes from Hugging Face at download.
+    var sel = '<select class="form-select" id="localDlQuant-'+esc(e.cle)+'" style="margin:0;width:auto;font-size:10px;padding:2px 6px">'+
+      variantes.map(function(v){ var d = presentes.indexOf(v.fichier) >= 0; return '<option value="'+esc(v.quant)+'">'+esc(v.quant)+' · ≈ '+fmtOctets(v.taille_mio_approx*1048576)+(d ? ' · '+t('local.dlAlready') : '')+'</option>'; }).join('')+'</select>';
+    var qualite = variantes.length > 1 ? '<div style="font-size:10px;color:var(--text-muted);margin-top:3px">'+t('local.dlQuantHint')+'</div>' : '';
     return '<div class="settings-card" style="margin-bottom:0">'+
       '<div class="settings-card-title" style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span>'+esc(e.nom)+'</span><span style="font-size:10px;color:var(--text-dim);font-weight:normal">'+esc(caps)+'</span></div>'+
       '<div style="font-size:11px;color:var(--text-dim);line-height:1.4">'+esc(lang === 'en' ? e.description_en : e.description_fr)+'</div>'+
-      '<div class="settings-row" style="padding:3px 0"><span class="settings-label">'+t('local.dlSize')+'</span><span class="settings-value">≈ '+fmtOctets(e.taille_mio_approx*1048576)+(e.mmproj ? ' + '+t('local.dlPlusProjector') : '')+' · '+t('local.dlRam', {n:e.ram_gio_min})+'</span></div>'+
+      '<div class="settings-row" style="padding:3px 0"><span class="settings-label">'+t('local.dlSize')+'</span><span class="settings-value">'+(e.mmproj ? '+ '+t('local.dlPlusProjector')+' · ' : '')+t('local.dlRam', {n:e.ram_gio_min})+'</span></div>'+
       '<div class="settings-row" style="padding:3px 0"><span class="settings-label">'+t('local.dlLicence')+'</span><span class="settings-value" style="font-size:10px">'+esc(e.licence)+'</span></div>'+
-      '<div style="margin-top:6px">'+(deja ? '<span style="font-size:11px;color:var(--green)">'+t('local.dlAlready')+'</span>' : enCours ? '<span style="font-size:11px;color:var(--amber)">'+t('local.dlInProgress')+'</span>' :
-        '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localDlCatalog(\''+esc(e.cle)+'\')">'+t('local.dlGet')+'</button>')+'</div>'+
+      '<div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+sel+(enCours ? '<span style="font-size:11px;color:var(--amber)">'+t('local.dlInProgress')+'</span>' :
+        '<button type="button" class="mem2-tbtn" onclick="LaRuche.Settings.localDlCatalog(\''+esc(e.cle)+'\')">'+t('local.dlGet')+'</button>')+'</div>'+qualite+
     '</div>';
   }
   function dlStateLabel(x){
@@ -1819,9 +1826,10 @@ LaRuche.Settings = (function(){
   async function localDlCatalog(cle){
     var t = LaRuche.i18n.t;
     var out = document.getElementById('localDlResult');
+    var quant = ((document.getElementById('localDlQuant-'+cle)||{}).value) || null;
     if(out) out.textContent = t('local.dlAsking');
     try {
-      var r = await fetch('/api/local/telechargements/catalogue', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({cle: cle})});
+      var r = await fetch('/api/local/telechargements/catalogue', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({cle: cle, quant: quant})});
       var d = await r.json();
       if(!r.ok){ if(out) out.textContent = d.error || r.status; return; }
       if(out) out.textContent = '';

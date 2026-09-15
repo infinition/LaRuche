@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 /// `scripts/moteurs/llama.cpp.lock` and `wiki/guides/Local-Models.md`). Shown
 /// next to the detected version so a mismatch is visible, never enforced: an
 /// external build the user chose is theirs.
-pub const VERSION_EPINGLEE: &str = "b10809";
+pub const VERSION_EPINGLEE: &str = "b10988";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]

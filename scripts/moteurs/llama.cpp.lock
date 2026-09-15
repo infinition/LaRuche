@@ -1,13 +1,13 @@
 # llama.cpp épinglé pour LaRuche. Une ligne par plateforme :
 #   <clé plateforme>  <asset de la release GitHub>  <sha256>
-# Release : https://github.com/ggml-org/llama.cpp/releases/tag/b10809
+# Release : https://github.com/ggml-org/llama.cpp/releases/tag/b10988 (llama.cpp 0.4.1)
 # La clé plateforme est celle que le nœud calcule : <std::env::consts::OS>-<ARCH>
 # (macos-aarch64, macos-x86_64, linux-x86_64, windows-x86_64). Les variantes
 # accélérées optionnelles portent un suffixe et s'installent dans le dossier de
 # profil (<foyer>/moteurs/llama.cpp/), jamais dans la distribution par défaut.
-build b10809
-macos-aarch64        llama-b10809-bin-macos-arm64.tar.gz     7d692df9e1e386e62f1c12b843903218041e6cd74c9415aa39a7ed3176f9eaa2
-macos-x86_64         llama-b10809-bin-macos-x64.tar.gz       13b34aa8a5d87341a21065a83f54a8167e1aaa6fe0d66065de01632a1ed64be6
-linux-x86_64         llama-b10809-bin-ubuntu-x64.tar.gz      5e34434ddc6d03cd1584f403201aff0d4bd1a5793a72ff7e286532dfd1e4b941
-windows-x86_64       llama-b10809-bin-win-cpu-x64.zip        9df3158ed228a641a4b127942d7f459f24c9e13f04682659d05c00c80099b6b5
-windows-x86_64-vulkan llama-b10809-bin-win-vulkan-x64.zip    97e50b3ef0cdd2cb4d5afd446a9006b3496bee6c0d0ba7083d32f36075771870
+build b10988
+macos-aarch64        llama-b10988-bin-macos-arm64.tar.gz     e9d0ab37bdfe5c8ba20f0d4194256a8fe468dfce597e92b6d8f39a446d9f3b6c
+macos-x86_64         llama-b10988-bin-macos-x64.tar.gz       226c176eae45e586aa5df7649a553fd1e959a94552644f0af558a4cd400ade62
+linux-x86_64         llama-b10988-bin-ubuntu-x64.tar.gz      e0184135ea275dfafcda3e1aeb0443ea2c0a407565b7906f534cc49a6ea0451d
+windows-x86_64       llama-b10988-bin-win-cpu-x64.zip        72e8bd33b45b59b852eecbe60484a67190061581d7ad737a7a297a7d546f3d6d
+windows-x86_64-vulkan llama-b10988-bin-win-vulkan-x64.zip    b02c8e7d76749ccc29895471a72d7c20ba643f7bd49af0afe580916814c726c6

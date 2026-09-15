@@ -6283,6 +6283,10 @@
     "en": "Download",
     "fr": "Télécharger"
   },
+  "local.dlQuantHint": {
+    "en": "Q4_K_M: smallest and fastest, slight quality loss · Q6_K: near the original · Q8_0: closest to the original, heaviest.",
+    "fr": "Q4_K_M : le plus petit et le plus rapide, légère perte de qualité · Q6_K : proche de l'original · Q8_0 : le plus fidèle, le plus lourd."
+  },
   "local.dlUrlTitle": {
     "en": "Download from a URL",
     "fr": "Télécharger depuis une URL"
@@ -6662,6 +6666,10 @@
   "local.recoNote": {
     "en": "Budget ≈ {b} GB for weights + cache, after what the system keeps. Speed depends on the hardware; these are estimates, not guarantees. French and multilingual use: Qwen3 and Gemma 3 handle it well.",
     "fr": "Budget ≈ {b} Go pour poids + cache, une fois déduit ce que le système garde. La vitesse dépend du matériel ; ce sont des estimations, pas des garanties. Usage en français et multilingue : Qwen3 et Gemma 3 s'en sortent bien."
+  },
+  "local.recoFreeNow": {
+    "en": "Free right now: about {n} GB (running engines and apps included).",
+    "fr": "Libre en ce moment : environ {n} Go (moteurs et applications en cours compris)."
   },
   "local.tools": {
     "en": "Tool calls",
