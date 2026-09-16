@@ -3083,17 +3083,41 @@ pub async fn executer_avec_bilan(
     let source_pont = memoire.as_ref().map(|m| SourcePont::nouveau(m.clone()));
     let source: Option<&dyn but::Source> = source_pont.as_ref().map(|s| s as &dyn but::Source);
 
+    // Paradigm procedural memory (optional, `LARUCHE_PARADIGM_URL`): a trusted reflex may
+    // decide a tool call instead of the model; every verified tool result and the mission
+    // end are reported back. Absent or unreachable, the loop runs exactly as before.
+    let paradigm = crate::paradigm_pont::ParadigmClient::depuis_env(session.id.to_string());
+    let four_paradigm = paradigm.as_ref().map(|client| crate::paradigm_pont::FournisseurParadigm {
+        inner: &four,
+        client: client.clone(),
+    });
+    let outils_paradigm = paradigm.as_ref().map(|client| crate::paradigm_pont::OutilsParadigm {
+        inner: &outils,
+        client: client.clone(),
+    });
+    let four_dyn: &dyn but::Fournisseur = match four_paradigm.as_ref() {
+        Some(f) => f,
+        None => &four,
+    };
+    let outils_dyn: &dyn but::Outils = match outils_paradigm.as_ref() {
+        Some(o) => o,
+        None => &outils,
+    };
+
     let bilan = but::butiner(
         &mut carnet,
         &reglages,
-        &four,
-        &outils,
+        four_dyn,
+        outils_dyn,
         &emet,
         source,
         steer_rx.as_mut(),
         None,
     )
     .await?;
+    if let Some(client) = paradigm.as_ref() {
+        client.cloturer(&bilan.fin).await;
+    }
 
     // Agent reaction, only when the user enabled it. Stripped HERE, before the
     // answer reaches the Done event, the session, the episode or a channel: the

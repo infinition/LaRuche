@@ -45,6 +45,7 @@ pub mod job_queue;
 pub mod mcp_client;
 pub mod memoire_hotes;
 pub mod orchestration;
+pub mod paradigm_pont;
 pub mod parsing;
 pub mod permissions;
 pub mod pont_navigateur;
