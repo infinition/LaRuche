@@ -25,11 +25,14 @@
   liste d'outils, catalogue d'outils et catalogue de skills stables par conversation
   pour que le prefixe du prompt reste en cache (un tour n'evalue que la fin du prompt :
   environ 400 jetons au lieu de 12 000 mesures avec un modele local). Le fournisseur
-  LaRuche local recoit ses outils en natif seulement, sans copie texte des signatures
-  (premier tour : 9 000 jetons au lieu de 11 000). Le moteur de chat local se charge au
+  LaRuche local recoit ses outils en signatures texte compactes, sans tableau JSON de
+  schemas (premier tour : 5 800 jetons au lieu de 11 000). Le moteur de chat local se charge au
   demarrage du noeud et au choix du modele, plus au premier message. Le raisonnement
-  d'un modele qui pense s'affiche en direct pendant qu'il est produit ; l'inspecteur
-  de prompt compte les schemas d'outils envoyes a cote des messages.
+  d'un modele qui pense s'affiche en direct dans le fil, distinct de la reponse
+  (couleur et taille reglables dans le theme, bouton « Afficher la reflexion »), et
+  dans la langue de l'utilisateur ; l'inspecteur de prompt montre tout ce qui part.
+- Les notifications ne s'affichent plus pour la conversation ouverte, et se posent en
+  haut a droite, plus sur le bouton d'envoi.
 - Memoire : etat reel des embeddings (couverture comptee en base, disponibilite du
   service), vectorisation continue et reprenable, choix du modele d'embeddings dans les
   parametres avec identite d'espace vectoriel fiable et calibration mesuree par modele,

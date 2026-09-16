@@ -262,7 +262,16 @@ impl FournisseurPont {
                 );
             }
         }
-        let tools = if schemas.is_empty() {
+        // The built-in engine gets its tools as TEXT only (compact signatures and
+        // the `<tool_call>` convention in the system prompt, the rail every local
+        // model already uses) and no native `tools` array. The array said the
+        // same thing as the signature lines in four times the tokens (a schema
+        // object per parameter): 4 000 tokens for 26 tools against 2 000, read
+        // again at the first turn of every conversation by a model that reads a
+        // few hundred tokens per second. What it bought, a grammar that forbids
+        // a malformed call, is not worth that on models trained to emit exactly
+        // this XML; a malformed call is re-asked, not fatal.
+        let tools = if schemas.is_empty() || !outils_natifs_pour(&self.provider) {
             None
         } else {
             Some(schemas)
@@ -2405,18 +2414,18 @@ fn supervision_depuis(
 /// may ignore the native channel entirely, and the rail is what saves the turn.
 /// Parsing `<tool_call>` from the output is never disabled, here or anywhere.
 fn protocole_texte_pour(config: &EssaimConfig) -> bool {
-    // The built-in engine carries tool calls natively: llama-server renders
-    // the `tools` array through the model's own template and parses the call
-    // under a grammar. Asking for the XML convention on top of it repeated ten
-    // thousand characters of signatures in every prompt.
-    if config.provider == crate::providers::PROVIDER_LARUCHE_LOCAL {
-        return false;
-    }
     backend_local(config)
         || !matches!(
             config.provider.as_str(),
             "openai" | "miel" | "anthropic" | "codex"
         )
+}
+
+/// Does the provider receive the native `tools` array? Every provider but the
+/// built-in engine, which reads its tools from the system prompt (see the
+/// bridge's call site for why).
+fn outils_natifs_pour(provider: &str) -> bool {
+    provider != crate::providers::PROVIDER_LARUCHE_LOCAL
 }
 
 /// May a `system` message travel at the TAIL of the outgoing context?

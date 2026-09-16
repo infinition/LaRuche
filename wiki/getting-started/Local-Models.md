@@ -91,8 +91,8 @@ the state (available, being copied, downloading, unusable, missing).
   model, so the first message does not wait for it (an idle unload, if you set one,
   still applies).
 - **Latency between turns**: the first message of a conversation reads the whole agent
-  prompt (about 9 000 tokens with the built-in engine, which receives its tools natively
-  and no text copy of their signatures); that is the wait you see before the first
+  prompt (about 6 000 tokens with the built-in engine, which receives its tools as
+  compact text signatures rather than JSON schemas); that is the wait you see before the first
   answer, and it is prompt reading, not thinking. The engine is started with two slots
   and a unified KV cache, and the prompt prefix is kept stable within a conversation (the
   tools given to the model only grow at the tail of the list, the tool and skills
