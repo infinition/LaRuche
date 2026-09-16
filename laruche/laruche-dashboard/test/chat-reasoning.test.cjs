@@ -10,7 +10,7 @@ try {
  const src=fs.readFileSync(path.join(__dirname,'../src/templates/js/chat.js'),'utf8');
  await page.addStyleTag({content:fs.readFileSync(path.join(__dirname,'../src/templates/app.css'),'utf8')});
  const toggle=src.slice(src.indexOf('  function toggleReasoning(enabled)'),src.indexOf('  function toggleNoThink(enabled)'));
- const f=src.slice(src.indexOf('  function showReasoning(data)'),src.indexOf('  function closeAssistantSegmentForTool()'));
+ const f=src.slice(src.indexOf('  var _lastThinkRow=null;'),src.indexOf('  function closeAssistantSegmentForTool()'));
  await page.addScriptTag({content:`var _liveThinkEl=null,_lastReasoningText='',currentAssistantRow=null,currentAssistantMsg=null;
  var LaRuche={i18n:{t:()=> 'Raisonnement'}};
  function clearResponseTimeout(){} function removeTypingIndicator(){} function scrollToBottom(){}
@@ -40,6 +40,22 @@ try {
      if(rows.length!==2 || rows[0].dataset.reasoning!=='true' || rows[1]!==answer.row)
        throw Error('answer must follow reasoning, including late reasoning');
    }
+   // A second reasoning after the answer opens its own block; the final copy of
+   // the first one (longer by the deltas the throttle skipped) completes the
+   // first block instead of opening a third.
+   document.getElementById('chatContainer').replaceChildren();
+   _liveThinkEl=null;_lastReasoningText='';_lastThinkRow=null;currentAssistantRow=null;currentAssistantMsg=null;
+   showReasoning({text:'Premier bloc en cours',live:true});
+   closeLiveReasoning();
+   const answer1=addMessage(); answer1.msgEl.textContent='Réponse 1';
+   showReasoning({text:'Premier bloc en cours, fin',live:false});
+   showReasoning({text:'Second bloc',live:true});
+   showReasoning({text:'Second bloc complet',live:false});
+   const blocs=[...document.querySelectorAll('[data-reasoning] .message')].map(e=>e.textContent);
+   if(blocs.length!==2) throw Error('expected two reasoning blocks, got '+blocs.length);
+   if(blocs[0]!=='Premier bloc en cours, fin' || blocs[1]!=='Second bloc complet') throw Error('blocks mixed up: '+JSON.stringify(blocs));
+   const ordre=[...document.querySelectorAll('.message-row')];
+   if(ordre[0].dataset.reasoning!=='true' || ordre[1]!==answer1.row || ordre[2].dataset.reasoning!=='true') throw Error('second reasoning must follow the first answer');
    toggleReasoning(false);
    if(getComputedStyle(document.querySelector('[data-reasoning]')).display!=='none')throw Error('toggle did not hide reasoning');
    if(localStorage.getItem('laruche_show_reasoning')!=='0')throw Error('preference not saved');

@@ -622,6 +622,11 @@ LaRuche.Chat = (function(){
       case 'token':
         clearResponseTimeout();
         if(!currentAssistantMsg) {
+          // The answer starts: whatever reasoning was streaming belongs to what
+          // came before it. Closed here, so a later reasoning (next model call
+          // after a tool, or a second pass) opens its own block instead of
+          // rewriting this one.
+          closeLiveReasoning();
           removeTypingIndicator();
           var r = addMessage('assistant','');
           currentAssistantRow = r.row; currentAssistantMsg = r.msgEl;
@@ -747,6 +752,7 @@ LaRuche.Chat = (function(){
         if(data.kind!=='next_action') showReasoning({text:data.text,live:false});
         break;
       case 'tool_call':
+        closeLiveReasoning();
         closeAssistantSegmentForTool();
         setFeedLive('tool');
         // Sub-agent badge: during a fan-out the transcript says WHO is searching what.
@@ -1546,6 +1552,15 @@ LaRuche.Chat = (function(){
     return {row:row, msgEl:msg, tsEl:ts};
   }
 
+  // The streaming reasoning block is over: what arrives next is a new one. The
+  // block itself is remembered, because the provider sends the COMPLETE text of
+  // this reasoning once more on its last chunk, after the answer tokens; that
+  // final copy completes the block, it does not open another.
+  var _lastThinkRow=null;
+  function closeLiveReasoning() {
+    if(_liveThinkEl){ _lastThinkRow=_liveThinkEl; _liveThinkEl=null; }
+  }
+
   // A separate message keeps reasoning visible without mixing it into answer tokens.
   function showReasoning(data) {
     var text=String(data.text||'');
@@ -1554,6 +1569,14 @@ LaRuche.Chat = (function(){
     removeTypingIndicator();
     if(!_liveThinkEl || !_liveThinkEl.isConnected){
       if(text.trim()===_lastReasoningText) return;
+      // Final copy of a block already closed by the answer: same text, only longer
+      // by the deltas the throttle had not shown yet. Complete that block.
+      if(!data.live && _lastThinkRow && _lastThinkRow.isConnected && _lastReasoningText && text.trim().indexOf(_lastReasoningText)===0){
+        var lb=_lastThinkRow.querySelector('.message');
+        if(lb){ lb.textContent=text; }
+        _lastReasoningText=text.trim();
+        return;
+      }
       var r=addMessage('assistant','');
       r.row.classList.add('assistant-intermediate');
       r.row.dataset.reasoning='true';
@@ -1572,7 +1595,7 @@ LaRuche.Chat = (function(){
     body.textContent=text;
     body.style.whiteSpace='pre-wrap';
     _lastReasoningText=text.trim();
-    if(!data.live) _liveThinkEl=null;
+    if(!data.live){ _lastThinkRow=_liveThinkEl; _liveThinkEl=null; }
     scrollToBottom();
   }
 
@@ -2163,7 +2186,7 @@ LaRuche.Chat = (function(){
   function resetFeed(){
     _feedStepN=0; _feedBody=null; _feedPrevCard=null; _feedPendingTools=[]; _feedUnread=0; _feedTurnTitle='';
     _planMissions=[]; _currentPlanMission=-1; _planInlineEl=null; _skillsInlineEl=null;
-    _statusAcc=null; _lastReasoningText=''; _liveThinkEl=null;
+    _statusAcc=null; _lastReasoningText=''; _liveThinkEl=null; _lastThinkRow=null;
     updateFeedJump();
   }
   function feedAtBottom(af){ return af.scrollHeight-af.scrollTop-af.clientHeight<150; }
