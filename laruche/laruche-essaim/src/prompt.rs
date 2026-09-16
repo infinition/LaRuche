@@ -58,6 +58,13 @@ pub fn build_system_prompt(
         }
         _ => prompt.push_str(section_comportement()),
     }
+    // Language follows the user without putting a changing language tag in the
+    // cached system prefix. This also applies when behavior is customized.
+    prompt.push_str(
+        "When you produce user-visible reasoning or progress commentary, use the language \
+         of the user's latest message, unless the user explicitly requests another language. \
+         Keep code, identifiers and technical names unchanged.\n\n",
+    );
     jalons.push(("behavior", prompt.len()));
     // 4) Additional instructions (SOUL).
     if let Some(instructions) = custom_instructions {

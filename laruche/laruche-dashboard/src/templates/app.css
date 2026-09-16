@@ -2,6 +2,8 @@
 /* ROOT DESIGN TOKENS             */
 /* ============================== */
 :root {
+  --text-reasoning: var(--text-dim);
+  --reasoning-size: 0.94;
   --amber: #f59e0b;
   --amber-light: #fbbf24;
   --amber-dim: #b45309;
@@ -451,7 +453,7 @@ body.feed-docked { padding-right: 0; }
 /* Honey wave (voice) */
 @keyframes wave-bar { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(2.5); } }
 @keyframes fadeSlideIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
-@keyframes toast-in { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+@keyframes toast-in { from{opacity:0;transform:translateY(-12px)} to{opacity:1;transform:translateY(0)} }
 @keyframes toast-out { from{opacity:1} to{opacity:0;transform:translateY(-8px)} }
 
 /* ============================== */
@@ -2158,7 +2160,9 @@ body.nav-en-bas .mobile-tabs { display:flex; }
 /* ============================== */
 /* TOAST SYSTEM                   */
 /* ============================== */
-.toast-container { position:fixed; bottom:12px; right:12px; display:flex; flex-direction:column; gap:6px; z-index:99999; pointer-events:none; }
+/* Top right, under the header: the bottom right corner is the send button and the
+   footer, and a toast there sat on what the user was about to click. */
+.toast-container { position:fixed; top:56px; right:12px; display:flex; flex-direction:column; align-items:flex-end; gap:6px; z-index:99999; pointer-events:none; }
 .toast { display:flex; align-items:center; gap:8px; padding:8px 14px; border-radius:var(--radius); font-size:11px; font-weight:500; backdrop-filter:blur(12px); border:1px solid; animation:toast-in .3s ease,toast-out .3s ease 4.7s forwards; pointer-events:auto; max-width:360px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
 .toast-ok { background:rgba(var(--green-rgb),.12); border-color:rgba(var(--green-rgb),.3); color:var(--green); }
 .toast-info { background:rgba(var(--blue-rgb),.12); border-color:rgba(var(--blue-rgb),.3); color:var(--blue); }
@@ -4843,4 +4847,25 @@ body.feed-docked.feed-au-bord #feedDrawer { order: 3; }
      panneau, plutot que de couper la largeur en deux. */
   body.feed-docked .page-container { flex-direction: column; }
   body.feed-docked #feedDrawer { flex-basis: 45%; border-left: none; border-top: 1px solid var(--border); }
+}
+
+/* Reasoning remains in the conversation, with a persistent visibility control. */
+body.hide-reasoning .message-row[data-reasoning="true"] { display:none; }
+/* Selector as specific as the assistant bubble rule above (`.message-row.assistant >
+   .message-wrapper > .message.assistant`), which resets every border and won the
+   cascade: the bar that marks the reasoning never showed. */
+.message-row.assistant[data-reasoning="true"] > .message-wrapper > .message.assistant,
+.message-row[data-reasoning="true"] .message {
+  border-left:2px solid var(--border);
+  padding-left:12px;
+  color:var(--text-reasoning);
+  font-size:calc(var(--taille-msg) * var(--reasoning-size));
+}
+.message-row[data-reasoning="true"] .assistant-segment-label {
+  opacity:1; max-height:none; margin:0 0 6px 12px;
+  font:italic 12px var(--font, sans-serif); color:var(--text-reasoning);
+}
+#showReasoningToggle .sr-only {
+  position:absolute; width:1px; height:1px; padding:0; overflow:hidden;
+  clip:rect(0,0,0,0); white-space:nowrap; border:0;
 }

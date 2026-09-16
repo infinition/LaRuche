@@ -1,4 +1,6 @@
 LaRuche.i18n.add({
+  'chat.showReasoning': {fr:'Afficher la réflexion', en:'Show reasoning'},
+  'chat.requestNoThink': {fr:'No think : demander une réponse directe', en:'No think: request a direct answer'},
   'chat.slashNew':      {fr:'Nouvelle conversation', en:'New conversation'},
   'chat.slashHistory':  {fr:"Chercher dans l'historique", en:'Search the history'},
   'chat.slashExport':   {fr:'Exporter la session en Markdown', en:'Export the session as Markdown'},
@@ -540,6 +542,7 @@ LaRuche.Chat = (function(){
     document.addEventListener('touchend', function(){ touchTracking=false; },{passive:true});
     // Load sessions
     loadSessions();
+    toggleReasoning(localStorage.getItem('laruche_show_reasoning') !== '0');
     noThinkEnabled = localStorage.getItem('laruche_no_think') === '1';
     var noThink = document.getElementById('noThinkToggle');
     var noThinkWrap = document.getElementById('noThinkWrap');
@@ -656,20 +659,7 @@ LaRuche.Chat = (function(){
 
       case 'thinking':
         setFeedLive('thinking');
-        // Live reasoning: ONE entry that grows, open while the model thinks,
-        // folded once the answer starts. `text` is always the whole reasoning
-        // so far, so replacing is enough.
-        if(_liveThinkEl && _liveThinkEl.isConnected){
-          var lb=_liveThinkEl.querySelector('.act-body');
-          if(lb) lb.textContent=data.text||'';
-          var lt=_liveThinkEl.querySelector('.act-txt');
-          if(lt) lt.textContent=LaRuche.i18n.t('chat.reflexionEnCours')+(data.live?'…':'');
-          if(!data.live){ _liveThinkEl.classList.add('cc-collapsed'); _liveThinkEl=null; }
-          else if(typeof scrollToBottom==='function') scrollToBottom();
-          break;
-        }
-        var thinkEl=addActivity('thinking',LaRuche.i18n.t('chat.reflexionEnCours')+(data.live?'…':''),data.text,false,{stepTitle:_feedTurnTitle});
-        if(data.live && thinkEl){ thinkEl.classList.remove('cc-collapsed'); _liveThinkEl=thinkEl; }
+        showReasoning(data);
         break;
       case 'steer_ack':
         addActivity('status',LaRuche.i18n.t('chat.orientationRecue'),data.message||LaRuche.i18n.t('chat.orientationAppliquee'),false);
@@ -754,7 +744,7 @@ LaRuche.Chat = (function(){
         break;
       case 'thought':
         setFeedLive('thinking');
-        if(data.kind!=='next_action') addActivity('thinking',thoughtLabel(data.phase||'',data.kind||''),data.text,false);
+        if(data.kind!=='next_action') showReasoning({text:data.text,live:false});
         break;
       case 'tool_call':
         closeAssistantSegmentForTool();
@@ -1155,6 +1145,17 @@ LaRuche.Chat = (function(){
 
   function useSuggestion(el) { var text=el.textContent; document.getElementById('userInput').value=text; sendMessage(text); }
 
+  function toggleReasoning(enabled) {
+    localStorage.setItem('laruche_show_reasoning', enabled ? '1' : '0');
+    document.body.classList.toggle('hide-reasoning', !enabled);
+    var button=document.getElementById('showReasoningToggle');
+    if(button){
+      button.classList.toggle('active', !!enabled);
+      button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    }
+    scrollToBottom();
+  }
+
   function toggleNoThink(enabled) {
     noThinkEnabled = !!enabled;
     localStorage.setItem('laruche_no_think', noThinkEnabled ? '1' : '0');
@@ -1543,6 +1544,36 @@ LaRuche.Chat = (function(){
     if(role==='assistant') updateAssistantAvatars();
     scrollToBottom(role==='user'); // user sending forces scroll back to bottom; otherwise we respect their position
     return {row:row, msgEl:msg, tsEl:ts};
+  }
+
+  // A separate message keeps reasoning visible without mixing it into answer tokens.
+  function showReasoning(data) {
+    var text=String(data.text||'');
+    if(!text.trim()) return;
+    clearResponseTimeout();
+    removeTypingIndicator();
+    if(!_liveThinkEl || !_liveThinkEl.isConnected){
+      if(text.trim()===_lastReasoningText) return;
+      var r=addMessage('assistant','');
+      r.row.classList.add('assistant-intermediate');
+      r.row.dataset.reasoning='true';
+      var label=document.createElement('div');
+      label.className='assistant-segment-label';
+      label.textContent=LaRuche.i18n.t('chat.reasoningLabel');
+      r.row.querySelector('.message-wrapper').insertBefore(label,r.msgEl);
+      _liveThinkEl=r.row;
+      // The answer row can already contain tokens when the provider delivers
+      // reasoning. Insert before that row, without moving tools or other messages.
+      if(currentAssistantRow && currentAssistantRow.isConnected){
+        currentAssistantRow.parentNode.insertBefore(r.row,currentAssistantRow);
+      }
+    }
+    var body=_liveThinkEl.querySelector('.message');
+    body.textContent=text;
+    body.style.whiteSpace='pre-wrap';
+    _lastReasoningText=text.trim();
+    if(!data.live) _liveThinkEl=null;
+    scrollToBottom();
   }
 
   function closeAssistantSegmentForTool() {
@@ -2100,7 +2131,7 @@ LaRuche.Chat = (function(){
   var _feedTimer=null, _feedUnread=0, _feedPendingTools=[];
   var _planMissions=[], _currentPlanMission=-1, _planInlineEl=null, _skillsInlineEl=null;
   var _lastReasoningText=''; // last displayed reasoning (intermediate bubble) -> dedup the twin thought
-  var _liveThinkEl=null; // the reasoning entry being streamed (thinking events with live:true)
+  var _liveThinkEl=null; // dedicated reasoning message, separate from answer tokens
   var _statusAcc=null; // "noise" status accumulator: 1 animated line for N phases (Claude Code style)
   // Creates/returns the status accumulation line (at the bottom of the thread). "Noise" phases stack into it.
   function statusAccumulator(){
@@ -3048,9 +3079,9 @@ LaRuche.Chat = (function(){
     useSuggestion:useSuggestion, newSession:newSession, deleteSession:deleteSession,
     respondApproval:respondApproval, toggleSidebar:toggleSidebar,
     removePendingFile:removePendingFile, loadSessions:loadSessions,
-    getSessionId:getSessionId, switchSession:switchSession, signalerRunActif:signalerRunActif,
+    getSessionId:getSessionId, switchSession:switchSession, signalerRunActif:signalerRunActif, estEnCours:function(){ return !!isStreaming; },
     openProfile:openProfile, closeProfile:closeProfile, saveProfile:saveProfile,
-    browseCwd:browseCwd, loadCwd:loadCwd, ouvrirSelecteurDossier:ouvrirSelecteurDossier, toggleNoThink:toggleNoThink, stopRun:stopRun,
+    browseCwd:browseCwd, loadCwd:loadCwd, ouvrirSelecteurDossier:ouvrirSelecteurDossier, toggleNoThink:toggleNoThink, toggleReasoning:toggleReasoning, stopRun:stopRun,
     openHistory:openHistory, closeHistory:closeHistory, searchHistory:searchHistory,
     refreshHistoryOverlay:refreshHistoryOverlay, exportSessionMd:exportSessionMd
   };

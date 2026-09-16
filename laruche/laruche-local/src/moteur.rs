@@ -232,6 +232,10 @@ pub fn construire_args(cfg: &ConfigMoteur, port: u16) -> Result<Vec<String>> {
     if cfg.kv_unified {
         a.push("-kvu".into());
         a.push("--no-cache-idle-slots".into());
+        // Hybrid/recurrent models need intermediate states to reuse a prefix.
+        // The default 8192-token spacing misses our ~5k stable prefix entirely.
+        a.push("--checkpoint-min-step".into());
+        a.push("1024".into());
     }
     if let Some(f) = &cfg.flash_attn {
         a.push("-fa".into());
@@ -873,5 +877,6 @@ mod tests {
         let a = construire_args(&cfg, 8421).unwrap();
         assert!(a.windows(2).any(|w| w == ["-np", "2"]));
         assert!(a.windows(2).any(|w| w == ["-kvu", "--no-cache-idle-slots"]));
+        assert!(a.windows(2).any(|w| w == ["--checkpoint-min-step", "1024"]));
     }
 }

@@ -214,7 +214,11 @@
                    <option value="" data-i18n="shell.autoFirstDetected">Auto (first detected)</option>
                  </select>
                </div>
-               <label class="ctrl-icon-btn toggleable reverse-toggle" id="noThinkWrap" data-i18n-title="shell.tipNoThink" title="No-think (Force the model not to reason)">
+               <button type="button" class="ctrl-icon-btn toggleable active" id="showReasoningToggle" aria-pressed="true" data-i18n-title="chat.showReasoning" title="Show reasoning" onclick="LaRuche.Chat.toggleReasoning(this.getAttribute('aria-pressed')!=='true')">
+                 <span class="icon" aria-hidden="true">💭</span>
+                 <span class="sr-only" data-i18n="chat.showReasoning">Show reasoning</span>
+               </button>
+               <label class="ctrl-icon-btn toggleable reverse-toggle" id="noThinkWrap" data-i18n-title="chat.requestNoThink" title="No think: request a direct answer">
                  <input type="checkbox" class="ctrl-toggle" id="noThinkToggle" onchange="LaRuche.Chat.toggleNoThink(this.checked)">
                  <span class="icon"><svg width="1.2em" height="1.2em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><path d="M9.5 2A2.5 2.5 0 0 0 7 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-.08A2.5 2.5 0 0 0 17 19.5v-15A2.5 2.5 0 0 0 14.5 2 2.5 2.5 0 0 0 12 3a2.5 2.5 0 0 0-2.5-1z"></path></svg></span>
                </label>

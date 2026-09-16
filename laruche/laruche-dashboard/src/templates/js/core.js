@@ -662,6 +662,18 @@ LaRuche.Console = (function(){
     setTimeout(function(){ if(LaRuche.Chat && LaRuche.Chat.switchSession) LaRuche.Chat.switchSession(sid); }, 120);
   }
 
+  // The conversation the user is looking at: a toast about it says nothing they
+  // are not already watching. Toasts are for what happens ELSEWHERE (a cron run, a
+  // watcher, another session).
+  function sessionSousLesYeux(sid) {
+    if(!(LaRuche.Chat && LaRuche.Chat.getSessionId) || (location.hash || '#chat').indexOf('#chat') !== 0) return false;
+    var courante = LaRuche.Chat.getSessionId();
+    if(courante && sid && String(courante) === String(sid)) return true;
+    // A brand-new conversation has no id on screen until its first event lands:
+    // the run the user just launched from the chat is still theirs.
+    return !courante && LaRuche.Chat.estEnCours && LaRuche.Chat.estEnCours();
+  }
+
   // P8: clickable notification/toast for events carrying a session_id/task_id.
   function notifyEvent(ev) {
     if(!ev || !ev.payload) return;
@@ -670,6 +682,7 @@ LaRuche.Console = (function(){
     var tid = pl.task_id || null;
     switch(ev.kind) {
       case 'SessionFinished': {
+        if(sessionSousLesYeux(sid)) break;
         var preview = pl.preview || LaRuche.i18n.t('core.sessionFinishedPreview');
         LaRuche.Toast.show(LaRuche.i18n.t('core.agentFinishedToast',{preview:String(preview).substring(0,60)+'…'}), 'ok', 8000,
           sid ? function(){ openSession(sid); } : null);
@@ -677,6 +690,8 @@ LaRuche.Console = (function(){
       }
       case 'AgentFinished': { if (typeof LaRuche !== 'undefined' && LaRuche.Memory && typeof LaRuche.Memory.current === 'function') { var cnode = LaRuche.Memory.current(); if (cnode) { LaRuche.Memory.loadNode(cnode); } } break; } case 'AgentStarted': {
         // payload: {session_id, prompt} (chat) or {task_id, prompt} (cron)
+        // The user's own message, in the conversation they just typed it in: no toast.
+        if(sessionSousLesYeux(sid)) break;
         var label = pl.prompt || pl.preview || LaRuche.i18n.t('core.agentStartedLabel');
         LaRuche.Toast.show(LaRuche.i18n.t('core.agentStartedToast',{label:String(label).substring(0,60)}), 'info', 6000,
           sid ? function(){ openSession(sid); } : null);

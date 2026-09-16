@@ -48,6 +48,7 @@
     },
     {
       id: 'texte', titre: { fr: 'Textes', en: 'Text' }, jetons: [
+        { cle: '--text-reasoning', fr: 'Texte de la réflexion', en: 'Reasoning text' },
         { cle: '--text', fr: 'Texte principal', en: 'Primary text' },
         { cle: '--text-dim', fr: 'Texte atténué', en: 'Dimmed text' },
         { cle: '--text-mid', fr: 'Texte intermédiaire', en: 'Mid text' },
@@ -101,6 +102,7 @@
         { cle: '--mono', fr: 'Police à chasse fixe', en: 'Monospace typeface', type: 'police', mono: true },
         { cle: '--taille-ui', fr: 'Taille du texte, interface', en: 'Interface text size', type: 'taille', min: 10, max: 20, pas: 0.5, unite: 'px' },
         { cle: '--taille-msg', fr: 'Taille du texte, messages', en: 'Message text size', type: 'taille', min: 11, max: 24, pas: 0.5, unite: 'px' },
+        { cle: '--reasoning-size', fr: 'Taille relative de la réflexion', en: 'Relative reasoning size', type: 'taille', min: 0.8, max: 1.2, pas: 0.01, unite: '' },
         { cle: '--taille-contenu', fr: 'Taille du texte, contenu', en: 'Content text size', type: 'taille', min: 10, max: 22, pas: 0.5, unite: 'px' },
         { cle: '--taille-h1', fr: 'Taille des titres, niveau 1', en: 'Heading size, level 1', type: 'taille', min: 1, max: 3, pas: 0.05, unite: 'em' },
         { cle: '--taille-h2', fr: 'Taille des titres, niveau 2', en: 'Heading size, level 2', type: 'taille', min: 1, max: 2.6, pas: 0.05, unite: 'em' },
