@@ -2386,6 +2386,13 @@ fn supervision_depuis(
 /// may ignore the native channel entirely, and the rail is what saves the turn.
 /// Parsing `<tool_call>` from the output is never disabled, here or anywhere.
 fn protocole_texte_pour(config: &EssaimConfig) -> bool {
+    // The built-in engine carries tool calls natively: llama-server renders
+    // the `tools` array through the model's own template and parses the call
+    // under a grammar. Asking for the XML convention on top of it repeated ten
+    // thousand characters of signatures in every prompt.
+    if config.provider == crate::providers::PROVIDER_LARUCHE_LOCAL {
+        return false;
+    }
     backend_local(config)
         || !matches!(
             config.provider.as_str(),
@@ -2847,7 +2854,7 @@ pub async fn executer_avec_bilan(
     // (like the chat): the model knows what exists without injecting all the full
     // schemas. That was the bug: butinage passed `None` here and inflated the prompt.
     let tool_schema = schema_outils_pour_prompt(registry, config, prompt_utilisateur);
-    let exclus = crate::contexte::exclus_du_catalogue(&tool_schema, config);
+    let exclus = crate::contexte::exclus_du_catalogue(&tool_schema, config, protocole_texte_pour(config));
     let mut index_capacites = crate::brain::build_capability_index(registry, &exclus);
     // Compact SKILLS catalog (name: description): the model knows its full repertoire.
     if let Some(sk) = config.skills_index.as_deref() {
@@ -3299,7 +3306,7 @@ pub async fn reprendre_carnet(
     };
 
     let tool_schema = schema_outils_pour_prompt(registry, config, &carnet.mission);
-    let exclus = crate::contexte::exclus_du_catalogue(&tool_schema, config);
+    let exclus = crate::contexte::exclus_du_catalogue(&tool_schema, config, protocole_texte_pour(config));
     let mut index = crate::brain::build_capability_index(registry, &exclus);
     if let Some(sk) = config.skills_index.as_deref() {
         index.push_str(sk);

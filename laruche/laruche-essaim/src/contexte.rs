@@ -251,18 +251,24 @@ fn ordonner_outils_session(
     out
 }
 
-/// Names left out of the compact tool catalog. Normally the tools already
-/// detailed this turn (their signatures are above, no need to repeat the name).
-/// With a session-cumulative selection (`relevant_tools`), only the constant
-/// core is left out: a tool that joins the detailed list mid-session would
-/// otherwise vanish from the catalog line, and that one-line change sits in
-/// the middle of the system prompt, ahead of everything the prefix cache had
-/// kept. A few names repeated cost a handful of tokens; a rewritten prefix
-/// costs the whole prompt.
+/// Names left out of the compact tool catalog. With the text protocol, the
+/// tools already detailed this turn (their signatures are above, no need to
+/// repeat the name); with a session-cumulative selection (`relevant_tools`),
+/// only the constant core: a tool that joins the detailed list mid-session
+/// would otherwise vanish from the catalog line, and that one-line change
+/// sits in the middle of the system prompt, ahead of everything the prefix
+/// cache had kept. A few names repeated cost a handful of tokens; a rewritten
+/// prefix costs the whole prompt.
 pub fn exclus_du_catalogue<'a>(
     tool_schema: &'a serde_json::Value,
     config: &EssaimConfig,
+    protocole_texte: bool,
 ) -> HashSet<&'a str> {
+    if !protocole_texte {
+        // Native tools: the text section carries no name at all (the schemas
+        // do), so the catalog is the whole inventory and never changes.
+        return HashSet::new();
+    }
     if config.dynamic_tool_selection && config.relevant_tools.is_some() {
         return SEMANTIC_CORE.iter().copied().collect();
     }
@@ -812,13 +818,7 @@ pub async fn boucle_react_memoire_multimodal(
     // Index of available skills (always present -> the model knows its full repertoire).
     // DYNAMIC skill catalog when the context is narrow (same condition as dynamic tool
     // selection): the semantic DB lists only the relevant skills + a pointer.
-    let dyn_skills = (cfg.dynamic_tool_selection
-        || cfg.context_max_tokens <= cfg.dynamic_context_threshold)
-        && !session.catalogue_skills_montre;
-    cfg.skills_index = construire_index_skills(&memoire, prompt_utilisateur, dyn_skills).await;
-    if cfg.skills_index.as_deref().is_some_and(|s| s.contains("\n- ")) {
-        session.catalogue_skills_montre = true;
-    }
+    cfg.skills_index = construire_index_skills(&memoire).await;
 
     // Pre-retrieval -> trailing EPHEMERAL context (NOT in the system prompt:
     // keeps the prefix stable -> hot prefix cache).
@@ -1403,11 +1403,7 @@ pub(crate) fn resumer_description(desc: &str) -> String {
 /// via fuzzy recall). The full body stays on demand via `skill_view(name)` - progressive
 /// disclosure. Built in ONE `search` (query-independent: all skills
 /// contain `type: skill`).
-async fn construire_index_skills(
-    memoire: &Arc<dyn MemoireCognitive>,
-    query: &str,
-    dynamic: bool,
-) -> Option<String> {
+async fn construire_index_skills(memoire: &Arc<dyn MemoireCognitive>) -> Option<String> {
     // ENUMERATE the node tree, never `search()`. Both branches of the search
     // deliberately exclude `capacities.%` (they are system projections with their
     // own injection channel, and their long bodies used to drown real facts in
@@ -1466,29 +1462,15 @@ async fn construire_index_skills(
     if lignes.is_empty() {
         return None;
     }
-    let total = lignes.len();
     lignes.sort();
 
     // The compact catalog (name + one-line description, ~2k tokens for ~70 skills)
     // is cheap; it is the skill BODIES that stay lazy (`skill_view` on demand).
     // Filtering the LIST itself by query tokens made most skills invisible to the
-    // model on every real request (the user only saw 0-12 entries). So: FULL
-    // catalog for any non-trivial request, whatever the context width; `dynamic`
-    // only keeps the smalltalk shortcut (pointer alone, zero listing).
-    if dynamic {
-        let q = query
-            .split("[SYSTEM]")
-            .next()
-            .unwrap_or(query)
-            .to_lowercase();
-        if requete_triviale(&q) {
-            return Some(format!(
-                "## Available skills\n\n{total} reusable skill procedures are available - call \
-                 `skill_list` to browse them or `skill_view(name)` to read one.\n\n"
-            ));
-        }
-    }
-
+    // model on every real request (the user only saw 0-12 entries). It used to
+    // shrink to a one-line pointer for small talk; the swap from pointer to full
+    // list on the next real request rewrote the prompt in the middle and cost a
+    // local engine a full re-read. The same list every turn: paid once, cached.
     let mut out = String::from(
         "## Available skills\n\nReusable procedures. To apply the full procedure of one, \
          call `skill_view(name)`.\n",
@@ -1897,13 +1879,15 @@ mod tests {
         let mut cfg = EssaimConfig::default();
         cfg.dynamic_tool_selection = true;
         cfg.relevant_tools = Some(vec!["cron_create".into()]);
-        let exclus = exclus_du_catalogue(&schema, &cfg);
+        let exclus = exclus_du_catalogue(&schema, &cfg, true);
         assert!(exclus.contains("memory_search"));
         assert!(!exclus.contains("cron_create"), "session tools stay in the catalog");
         // Static selection: the detailed tools are left out, as before.
         cfg.relevant_tools = None;
-        let exclus = exclus_du_catalogue(&schema, &cfg);
+        let exclus = exclus_du_catalogue(&schema, &cfg, true);
         assert!(exclus.contains("cron_create"));
+        // Native tools: the catalog is the inventory, nothing is left out.
+        assert!(exclus_du_catalogue(&schema, &cfg, false).is_empty());
     }
 
     #[test]

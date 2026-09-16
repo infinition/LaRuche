@@ -81,11 +81,6 @@ pub struct Session {
     /// local engine reuses its cache instead of re-reading ten thousand tokens.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outils_session: Vec<String>,
-    /// The full skills catalog has been shown in this conversation. Once true it
-    /// stays in the prompt: a later small-talk turn must not swap it for the
-    /// one-line pointer, which would rewrite the prefix for nothing.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub catalogue_skills_montre: bool,
     /// Reactions the user left on assistant messages, keyed by message INDEX.
     ///
     /// A SIDE map rather than a field on `Message`: the variants are tuple-shaped and
@@ -194,7 +189,6 @@ impl Session {
             user_id: None,
             working_dir: None,
             outils_session: Vec::new(),
-            catalogue_skills_montre: false,
             reactions: std::collections::HashMap::new(),
             reactions_agent: std::collections::HashMap::new(),
             file_path: None,

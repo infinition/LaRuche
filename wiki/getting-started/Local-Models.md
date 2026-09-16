@@ -87,15 +87,17 @@ the state (available, being copied, downloading, unusable, missing).
   `llama-server` as a plain argument list (address, port, model, key and log file are
   managed by LaRuche and refused). A memory estimate is shown, as an estimate.
   Generation settings (temperature...) are per request, in Settings > Generation.
-- **Latency between turns**: the chat engine is started with two slots and a unified KV
-  cache, and the prompt prefix is kept stable within a conversation (the tools given to
-  the model only grow at the tail of the list, the tool catalog and the skills catalog
-  do not change once shown), so `llama-server` reuses its cache: after the first turn,
-  only the new tail of the prompt is evaluated (measured on a 12k-token agent prompt:
-  about 400 tokens instead of 12 000). Side requests (memory consolidation, titles)
-  take the other slot and do not evict the conversation. A turn that brings a new tool
-  into the conversation re-reads the part of the prompt after the tool list, once
-  (measured: about 9 500 tokens instead of 12 300).
+- **Latency between turns**: the first message of a conversation reads the whole agent
+  prompt (about 9 000 tokens with the built-in engine, which receives its tools natively
+  and no text copy of their signatures); that is the wait you see before the first
+  answer, and it is prompt reading, not thinking. The engine is started with two slots
+  and a unified KV cache, and the prompt prefix is kept stable within a conversation (the
+  tools given to the model only grow at the tail of the list, the tool and skills
+  catalogs never change), so `llama-server` reuses its cache afterwards: the next turns
+  evaluate only the new tail (measured: about 400 tokens, one second, instead of
+  12 000 tokens). Side requests (memory consolidation, titles) take the other slot and
+  do not evict the conversation. A turn that brings a new tool into the conversation
+  re-reads the tool schemas that follow it, once.
 - **Unload after idle** (Settings > Models & Providers > built-in engine): off by
   default, the chat engine stays loaded; set a number of minutes to free the memory
   when no conversation uses it (the next message reloads it, which takes a few seconds).

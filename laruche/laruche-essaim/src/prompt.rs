@@ -327,22 +327,6 @@ fn signatures_outils(tools: &[serde_json::Value]) -> String {
     out
 }
 
-/// Comma-separated tool names, for the native-protocol inventory.
-///
-/// The model still needs to KNOW what it has at a glance, to plan with; it does
-/// not need the parameters repeated, because the native channel carries them.
-fn noms_outils(tools: &[serde_json::Value]) -> String {
-    let noms: Vec<&str> = tools
-        .iter()
-        .filter_map(|t| {
-            t.get("name")
-                .or_else(|| t.get("function").and_then(|f| f.get("name")))
-                .and_then(|n| n.as_str())
-        })
-        .collect();
-    noms.join(", ")
-}
-
 /// Tool section. `protocole_texte` renders the `<tool_call>` XML convention.
 ///
 /// It must be OFF for a backend that carries tool calls natively. Sending both a
@@ -369,17 +353,17 @@ fn section_outils(tools_schema: &serde_json::Value, protocole_texte: bool) -> St
         // request spent saying it twice, against a gateway wall at ~80 KB.
         //
         // What the text block alone provides is the CALLING CONVENTION, which no
-        // schema expresses, plus a glanceable inventory. Both are kept; only the
-        // duplicated detail goes.
-        let noms = noms_outils(tools);
-        return format!(
+        // schema expresses. The inventory by name lives in the tool catalog below,
+        // which lists every tool in native mode: a names line here changed each
+        // time a conversation learned a tool, and that change sat ahead of the
+        // whole rest of the prompt in the engine's cache.
+        return String::from(
             "## Available tools\n\n\
-             {noms}\n\n\
-             Their full signatures reach you through your native tool-calling channel: \
+             Your tools reach you through your native tool-calling channel: \
              read the parameters there, they are authoritative. Emit ONE tool call per \
              message, except for independent read-only calls or several `delegate` scouts, \
              which may share a message and run in parallel. A mutating call (write, shell, \
-             delete) always travels alone. After a call, stop and wait for its result.\n\n"
+             delete) always travels alone. After a call, stop and wait for its result.\n\n",
         );
     }
     format!(
@@ -565,8 +549,9 @@ mod tests {
     /// Measured on a refused body: 6976 chars of TypeScript signatures on top of
     /// 12085 chars of native schemas, saying the same thing twice, in a request
     /// that a gateway cuts at ~80 KB. In native mode the schemas are
-    /// authoritative, so the prompt keeps the inventory and the calling
-    /// convention and drops the duplicated detail.
+    /// authoritative, so the prompt keeps only the calling convention; the
+    /// inventory by name is the tool catalog, which lists everything and does
+    /// not move when a conversation learns a tool.
     #[test]
     fn le_mode_natif_ne_repete_pas_les_schemas_doutils() {
         let outils = serde_json::json!([
@@ -582,8 +567,9 @@ mod tests {
         let natif = section_outils(&outils, false);
         let texte = section_outils(&outils, true);
 
-        // The inventory survives: the model must know what it holds.
-        assert!(natif.contains("web_fetch") && natif.contains("shell_exec"));
+        // No name here: the catalog carries the inventory, and a names line that
+        // grew with the conversation rewrote everything after it in the cache.
+        assert!(!natif.contains("web_fetch") && !natif.contains("shell_exec"));
         // The calling convention survives: no schema expresses it.
         assert!(natif.contains("ONE tool call per"));
         // The duplicated detail is gone.
@@ -605,7 +591,7 @@ mod tests {
         ]);
 
         let natif = section_outils(&tools, false);
-        assert!(natif.contains("file_read"), "signatures stay");
+        assert!(!natif.contains("file_read"), "names live in the catalog, not here");
         assert!(
             !natif.contains("tool_call"),
             "a native backend must never be shown the XML convention"
