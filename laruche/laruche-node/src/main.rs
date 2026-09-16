@@ -1714,6 +1714,7 @@ async fn main() -> Result<()> {
     moteur_local_api::spawn_evenements_moteur(&state);
     moteur_local_api::spawn_demarrage_embeddings(&state);
     moteur_local_api::spawn_dechargement_inactif(&state);
+    moteur_local_api::spawn_prechargement_chat(&state);
     modeles_api::spawn_evenements_telechargements(&state);
     // The "LaRuche local" chat provider: the essaim asks the node where a
     // model is served; the node starts the engine for it.

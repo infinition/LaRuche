@@ -28,6 +28,10 @@ pub struct OllamaChunk {
     /// the thinking mode must be passed back to the API". Il etait accumule
     /// puis jete, faute d'une case pour le porter; la voici.
     pub reasoning: Option<String>,
+    /// Un morceau de raisonnement au fil de l'eau, pour l'afficher pendant que
+    /// le modele reflechit. Le texte complet arrive toujours dans `reasoning`
+    /// sur le dernier morceau ; ceci n'est que de l'affichage.
+    pub reasoning_delta: Option<String>,
 }
 
 /// Raw Ollama streaming JSON line (works for both /api/chat and /api/generate).
@@ -208,6 +212,7 @@ pub async fn ollama_chat_stream(
                                         prompt_eval_count: parsed.prompt_eval_count,
                                         tool_calls,
                                         reasoning: None,
+                                        reasoning_delta: None,
                                     })
                                     .await;
                             }

@@ -365,8 +365,24 @@ impl FournisseurPont {
         // Le raisonnement arrive sur le dernier morceau. On le garde pour le
         // rendre au fournisseur au tour suivant, ce qu'il exige.
         let mut raisonnement: Option<String> = None;
+        // Live reasoning for the dashboard: the whole text so far, published at
+        // most a few times per second so the screen moves while a local model
+        // thinks at a dozen tokens per second.
+        let mut raisonnement_en_cours = String::new();
+        let mut dernier_envoi = std::time::Instant::now();
 
         while let Some(chunk) = stream.next().await {
+            if let Some(d) = chunk.reasoning_delta.as_deref() {
+                raisonnement_en_cours.push_str(d);
+                if dernier_envoi.elapsed() >= std::time::Duration::from_millis(300) {
+                    dernier_envoi = std::time::Instant::now();
+                    let _ = self.tx.send(ChatEvent::Thinking {
+                        text: raisonnement_en_cours.clone(),
+                        live: true,
+                    });
+                }
+                continue;
+            }
             if chunk.finish_reason.as_deref() == Some("stream_error") {
                 return Err(but::ErreurFournisseur {
                     status: 0,
@@ -385,6 +401,9 @@ impl FournisseurPont {
                 tok_sortie = e;
             }
             if let Some(r) = chunk.reasoning.clone() {
+                if !raisonnement_en_cours.is_empty() {
+                    let _ = self.tx.send(ChatEvent::Thinking { text: r.clone(), live: false });
+                }
                 raisonnement = Some(r);
             }
             if let Some(tcs) = chunk.tool_calls.clone() {
@@ -2965,6 +2984,10 @@ pub async fn executer_avec_bilan(
     let _ = tx.send(ChatEvent::PromptDebug {
         payload: serde_json::json!([
             { "role": "system", "content": reglages.systeme.clone() },
+            // The native tool schemas travel beside the messages and weigh as much
+            // as the system prompt; an inspector that hid them showed half the
+            // tokens the engine actually reads.
+            { "role": "tools", "content": tool_schema.clone() },
             { "role": "user", "content": prompt_utilisateur },
             // The volatile tier really is sent last, after the user turn: show it there.
             { "role": "system", "content": reglages.contexte_volatil.clone().unwrap_or_default() },

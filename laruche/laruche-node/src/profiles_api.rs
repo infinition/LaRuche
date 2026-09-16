@@ -559,6 +559,8 @@ pub(crate) async fn api_set_active_model(
 
     // Sync to essaim config
     sync_essaim_from_profiles(&state).await;
+    // A local model starts loading now, not at the first message.
+    crate::moteur_local_api::spawn_prechargement_chat(&state);
 
     Json(serde_json::json!({"status": "ok", "profile_id": profile_id, "model": model}))
 }

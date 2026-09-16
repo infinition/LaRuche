@@ -87,6 +87,9 @@ the state (available, being copied, downloading, unusable, missing).
   `llama-server` as a plain argument list (address, port, model, key and log file are
   managed by LaRuche and refused). A memory estimate is shown, as an estimate.
   Generation settings (temperature...) are per request, in Settings > Generation.
+- **Loading**: the chat engine loads when the node starts and whenever you pick a local
+  model, so the first message does not wait for it (an idle unload, if you set one,
+  still applies).
 - **Latency between turns**: the first message of a conversation reads the whole agent
   prompt (about 9 000 tokens with the built-in engine, which receives its tools natively
   and no text copy of their signatures); that is the wait you see before the first

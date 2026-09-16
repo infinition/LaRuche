@@ -71,8 +71,15 @@ pub enum ChatEvent {
     #[serde(rename = "plan")]
     Plan { items: Vec<PlanItem> },
 
+    /// The model's reasoning as it is produced. `text` is the whole reasoning
+    /// so far, so the dashboard replaces its live entry instead of stacking
+    /// fragments; `live` tells it the entry is still growing.
     #[serde(rename = "thinking")]
-    Thinking { text: String },
+    Thinking {
+        text: String,
+        #[serde(default)]
+        live: bool,
+    },
 
     #[serde(rename = "thought")]
     Thought {

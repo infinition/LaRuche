@@ -798,6 +798,7 @@ pub async fn provider_chat_stream_effort(
                     prompt_eval_count: None,
                     tool_calls: None,
                     reasoning: None,
+                            reasoning_delta: None,
                 };
                 // Forme qualifiee: `StreamExt` n'est pas importe ici, et l'importer
                 // entrerait en conflit avec celui de tokio_stream deja utilise.
@@ -1368,6 +1369,7 @@ async fn openai_chat_stream(
                                         prompt_eval_count: None,
                                         tool_calls,
                                         reasoning: None,
+                            reasoning_delta: None,
                                     })
                                     .await;
                                 return;
@@ -1408,6 +1410,7 @@ async fn openai_chat_stream(
                                         prompt_eval_count: in_tok,
                                         tool_calls: None,
                                         reasoning: None,
+                            reasoning_delta: None,
                                     })
                                     .await;
                                 continue;
@@ -1424,6 +1427,20 @@ async fn openai_chat_stream(
                                 parsed["choices"][0]["delta"]["reasoning_content"].as_str()
                             {
                                 reasoning_acc.push_str(rc);
+                                // Shown while the model thinks: a local model at a
+                                // dozen tokens per second used to leave the screen
+                                // empty for twenty seconds before the first word.
+                                if !rc.is_empty()
+                                    && tx
+                                        .send(OllamaChunk {
+                                            reasoning_delta: Some(rc.to_string()),
+                                            ..Default::default()
+                                        })
+                                        .await
+                                        .is_err()
+                                {
+                                    return;
+                                }
                             }
                             let finish_reason = parsed["choices"][0]["finish_reason"]
                                 .as_str()
@@ -1493,6 +1510,7 @@ async fn openai_chat_stream(
                                     } else {
                                         None
                                     },
+                                    reasoning_delta: None,
                                 };
                                 if tx.send(chunk).await.is_err() {
                                     return;
@@ -1520,6 +1538,7 @@ async fn openai_chat_stream(
                             prompt_eval_count: None,
                             tool_calls,
                             reasoning: None,
+                            reasoning_delta: None,
                         })
                         .await;
                     return;
@@ -1536,6 +1555,7 @@ async fn openai_chat_stream(
                             prompt_eval_count: None,
                             tool_calls: None,
                             reasoning: None,
+                            reasoning_delta: None,
                         })
                         .await;
                     return;
@@ -1878,6 +1898,7 @@ async fn _anthropic_send_request(
                                             prompt_eval_count: if done { in_tok } else { None },
                                             tool_calls,
                                             reasoning: None,
+                            reasoning_delta: None,
                                         })
                                         .await;
                                 }
@@ -1912,6 +1933,7 @@ async fn _anthropic_send_request(
                             prompt_eval_count: in_tok,
                             tool_calls,
                             reasoning: None,
+                            reasoning_delta: None,
                         })
                         .await;
                     return;
@@ -2106,6 +2128,7 @@ async fn codex_chat_stream(
                                             prompt_eval_count: None,
                                             tool_calls: None,
                                             reasoning: None,
+                            reasoning_delta: None,
                                         })
                                         .await;
                                 }
@@ -2128,6 +2151,7 @@ async fn codex_chat_stream(
                                 prompt_eval_count: None,
                                 tool_calls: None,
                                 reasoning: None,
+                            reasoning_delta: None,
                             })
                             .await;
                     }

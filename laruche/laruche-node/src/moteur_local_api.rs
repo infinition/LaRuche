@@ -144,6 +144,28 @@ pub(crate) fn spawn_demarrage_embeddings(state: &Arc<AppState>) {
     });
 }
 
+/// Loads the chat engine ahead of the first message when the active model is a
+/// local one: at startup and when the user picks a local model. Loading a 9B
+/// model takes a few seconds on Apple silicon, and the first message used to
+/// pay them on top of reading the prompt. Best effort: a failure here is the
+/// same failure the first message would report, with the same message.
+pub(crate) fn spawn_prechargement_chat(state: &Arc<AppState>) {
+    let state = state.clone();
+    tokio::spawn(async move {
+        let actif = state.profiles.read().await.active_model.clone();
+        if actif.profile_id != PROFIL_LOCAL_ID {
+            return;
+        }
+        let Some(m) = trouver_modele_chat(&state, &actif.model) else { return };
+        // `demarrer` is a no-op when the same configuration is already up.
+        let cfg = config_chat_pour(&state, &m);
+        match state.moteur_local.demarrer(Role::Chat, cfg).await {
+            Ok(url) => tracing::info!(url, modele = %actif.model, "local chat engine preloaded"),
+            Err(e) => tracing::warn!(erreur = %e, "local chat engine did not preload"),
+        }
+    });
+}
+
 /// Optional idle unload of the chat engine: checked every minute, the engine
 /// is stopped (not manually: the next request restarts it) when nothing has
 /// happened for the configured number of minutes and no run is in flight.

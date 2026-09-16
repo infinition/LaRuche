@@ -26,7 +26,10 @@
   pour que le prefixe du prompt reste en cache (un tour n'evalue que la fin du prompt :
   environ 400 jetons au lieu de 12 000 mesures avec un modele local). Le fournisseur
   LaRuche local recoit ses outils en natif seulement, sans copie texte des signatures
-  (premier tour : 9 000 jetons au lieu de 11 000).
+  (premier tour : 9 000 jetons au lieu de 11 000). Le moteur de chat local se charge au
+  demarrage du noeud et au choix du modele, plus au premier message. Le raisonnement
+  d'un modele qui pense s'affiche en direct pendant qu'il est produit ; l'inspecteur
+  de prompt compte les schemas d'outils envoyes a cote des messages.
 - Memoire : etat reel des embeddings (couverture comptee en base, disponibilite du
   service), vectorisation continue et reprenable, choix du modele d'embeddings dans les
   parametres avec identite d'espace vectoriel fiable et calibration mesuree par modele,

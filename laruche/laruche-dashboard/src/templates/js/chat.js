@@ -656,7 +656,20 @@ LaRuche.Chat = (function(){
 
       case 'thinking':
         setFeedLive('thinking');
-        addActivity('thinking',LaRuche.i18n.t('chat.reflexionEnCours'),data.text,false,{stepTitle:_feedTurnTitle});
+        // Live reasoning: ONE entry that grows, open while the model thinks,
+        // folded once the answer starts. `text` is always the whole reasoning
+        // so far, so replacing is enough.
+        if(_liveThinkEl && _liveThinkEl.isConnected){
+          var lb=_liveThinkEl.querySelector('.act-body');
+          if(lb) lb.textContent=data.text||'';
+          var lt=_liveThinkEl.querySelector('.act-txt');
+          if(lt) lt.textContent=LaRuche.i18n.t('chat.reflexionEnCours')+(data.live?'…':'');
+          if(!data.live){ _liveThinkEl.classList.add('cc-collapsed'); _liveThinkEl=null; }
+          else if(typeof scrollToBottom==='function') scrollToBottom();
+          break;
+        }
+        var thinkEl=addActivity('thinking',LaRuche.i18n.t('chat.reflexionEnCours')+(data.live?'…':''),data.text,false,{stepTitle:_feedTurnTitle});
+        if(data.live && thinkEl){ thinkEl.classList.remove('cc-collapsed'); _liveThinkEl=thinkEl; }
         break;
       case 'steer_ack':
         addActivity('status',LaRuche.i18n.t('chat.orientationRecue'),data.message||LaRuche.i18n.t('chat.orientationAppliquee'),false);
@@ -1302,7 +1315,7 @@ LaRuche.Chat = (function(){
     var ov=document.createElement('div');
     ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:99999;display:flex;align-items:center;justify-content:center';
     ov.onclick=function(e){ if(e.target===ov) ov.remove(); };
-    var roleColor={system:'#f5a623',user:'#4aa3ff',assistant:'#46c46a',tool:'#bbb'};
+    var roleColor={system:'#f5a623',user:'#4aa3ff',assistant:'#46c46a',tool:'#bbb',tools:'#9b7bff'};
     var body='';
     msgs.forEach(function(m){
       var role=(m.role||'?'); var c=roleColor[role]||'#bbb';
@@ -1310,6 +1323,7 @@ LaRuche.Chat = (function(){
       body+='<div style="margin-bottom:10px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:'+c+';font-weight:600;margin-bottom:3px">'+LaRuche.Utils.esc(role)+'</div>'+
         '<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font:11px/1.5 ui-monospace,monospace;color:var(--text);background:var(--bg-card);border-left:2px solid '+c+';padding:6px 8px;border-radius:3px">'+LaRuche.Utils.esc(content)+'</pre></div>';
     });
+    // Rough estimate (4 chars per token), tool schemas included: the engine reads them too.
     var tokens=Math.round(JSON.stringify(msgs).length/4);
     ov.innerHTML='<div style="width:760px;max-width:94vw;height:84vh;background:var(--bg-panel);border:1px solid var(--amber);border-radius:10px;display:flex;flex-direction:column">'+
       '<div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">'+
@@ -2086,6 +2100,7 @@ LaRuche.Chat = (function(){
   var _feedTimer=null, _feedUnread=0, _feedPendingTools=[];
   var _planMissions=[], _currentPlanMission=-1, _planInlineEl=null, _skillsInlineEl=null;
   var _lastReasoningText=''; // last displayed reasoning (intermediate bubble) -> dedup the twin thought
+  var _liveThinkEl=null; // the reasoning entry being streamed (thinking events with live:true)
   var _statusAcc=null; // "noise" status accumulator: 1 animated line for N phases (Claude Code style)
   // Creates/returns the status accumulation line (at the bottom of the thread). "Noise" phases stack into it.
   function statusAccumulator(){
@@ -2117,7 +2132,7 @@ LaRuche.Chat = (function(){
   function resetFeed(){
     _feedStepN=0; _feedBody=null; _feedPrevCard=null; _feedPendingTools=[]; _feedUnread=0; _feedTurnTitle='';
     _planMissions=[]; _currentPlanMission=-1; _planInlineEl=null; _skillsInlineEl=null;
-    _statusAcc=null; _lastReasoningText='';
+    _statusAcc=null; _lastReasoningText=''; _liveThinkEl=null;
     updateFeedJump();
   }
   function feedAtBottom(af){ return af.scrollHeight-af.scrollTop-af.clientHeight<150; }
