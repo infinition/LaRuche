@@ -598,8 +598,12 @@ async fn cmd_chat() -> Result<()> {
                                 format!("({}ms)", ms).dark_grey()
                             );
                         }
-                        ChatEvent::Thinking { text } => {
-                            eprintln!("  {} {}", "💭".with(Color::Magenta), text.dark_grey());
+                        // Live updates carry the whole reasoning so far, again and
+                        // again: a terminal prints it once, when it is complete.
+                        ChatEvent::Thinking { text, live } => {
+                            if !live {
+                                eprintln!("  {} {}", "💭".with(Color::Magenta), text.dark_grey());
+                            }
                         }
                         ChatEvent::Plan { items } => {
                             eprintln!("\n  {}", "Plan".with(AMBER).bold());
