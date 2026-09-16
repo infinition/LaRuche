@@ -2990,17 +2990,19 @@ pub async fn executer_avec_bilan(
 
     // Debug 👁: emits the real context (system prompt + message) for the "view the sent
     // message" button on the user bubble (the old engine emitted it, butinage not yet).
+    let mut apercu = vec![serde_json::json!({ "role": "system", "content": reglages.systeme.clone() })];
+    // The native tool schemas travel beside the messages and weigh as much as
+    // the system prompt; an inspector that hid them showed half the tokens the
+    // engine actually reads. Shown only when they are really sent: the built-in
+    // engine gets the signatures in the system prompt and no array.
+    if outils_natifs_pour(&config.provider) {
+        apercu.push(serde_json::json!({ "role": "tools", "content": tool_schema.clone() }));
+    }
+    apercu.push(serde_json::json!({ "role": "user", "content": prompt_utilisateur }));
+    // The volatile tier really is sent last, after the user turn: show it there.
+    apercu.push(serde_json::json!({ "role": "system", "content": reglages.contexte_volatil.clone().unwrap_or_default() }));
     let _ = tx.send(ChatEvent::PromptDebug {
-        payload: serde_json::json!([
-            { "role": "system", "content": reglages.systeme.clone() },
-            // The native tool schemas travel beside the messages and weigh as much
-            // as the system prompt; an inspector that hid them showed half the
-            // tokens the engine actually reads.
-            { "role": "tools", "content": tool_schema.clone() },
-            { "role": "user", "content": prompt_utilisateur },
-            // The volatile tier really is sent last, after the user turn: show it there.
-            { "role": "system", "content": reglages.contexte_volatil.clone().unwrap_or_default() },
-        ]),
+        payload: serde_json::Value::Array(apercu),
         model: config.model.clone(),
         provider: config.provider.clone(),
     });
