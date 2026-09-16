@@ -35,19 +35,23 @@ struct Suspens {
 pub struct ParadigmClient {
     base: String,
     session: String,
+    /// Working directory of the mission, so equivalent command phrasings canonicalize.
+    workspace: Option<String>,
     http: reqwest::Client,
     suspens: Arc<Mutex<Option<Suspens>>>,
 }
 
 impl ParadigmClient {
     /// `LARUCHE_PARADIGM_URL` unset or empty means the bridge is disabled.
-    pub fn depuis_env(session: impl Into<String>) -> Option<Self> {
+    pub fn depuis_env(session: impl Into<String>, workspace: Option<String>) -> Option<Self> {
         let base = std::env::var("LARUCHE_PARADIGM_URL").ok()?;
         let base = base.trim().trim_end_matches('/').to_string();
         if base.is_empty() {
             return None;
         }
-        Some(Self::nouveau(base, session))
+        let mut client = Self::nouveau(base, session);
+        client.workspace = workspace;
+        Some(client)
     }
 
     pub fn nouveau(base: impl Into<String>, session: impl Into<String>) -> Self {
@@ -58,6 +62,7 @@ impl ParadigmClient {
         Self {
             base: base.into(),
             session: session.into(),
+            workspace: None,
             http,
             suspens: Arc::new(Mutex::new(None)),
         }
@@ -99,6 +104,7 @@ impl ParadigmClient {
     async fn decider(&self, messages: &[but::Message], schemas: &[Value]) -> Option<but::Appel> {
         let corps = json!({
             "session": self.session,
+            "workspace": self.workspace,
             "messages": Self::messages_legers(messages),
             "schemas": schemas,
         });
@@ -113,14 +119,20 @@ impl ParadigmClient {
     }
 
     async fn observer(&self, appel: &but::Appel, resultat: &but::ResultatOutil, suspens: Option<Suspens>) {
-        let mut sortie = resultat.sortie.clone();
-        if sortie.len() > 800 {
-            let mut fin = 800;
-            while !sortie.is_char_boundary(fin) {
-                fin -= 1;
+        // Keep both ends of a long output: test summaries sit at the end, errors at the start.
+        let sortie = if resultat.sortie.len() > 1600 {
+            let mut debut = 800;
+            while !resultat.sortie.is_char_boundary(debut) {
+                debut -= 1;
             }
-            sortie.truncate(fin);
-        }
+            let mut queue = resultat.sortie.len() - 800;
+            while !resultat.sortie.is_char_boundary(queue) {
+                queue += 1;
+            }
+            format!("{}\n...\n{}", &resultat.sortie[..debut], &resultat.sortie[queue..])
+        } else {
+            resultat.sortie.clone()
+        };
         let (source, usage) = match suspens {
             Some(s) => (s.source, s.usage),
             None => ("deliberative", None),

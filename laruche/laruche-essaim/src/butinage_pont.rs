@@ -3086,7 +3086,10 @@ pub async fn executer_avec_bilan(
     // Paradigm procedural memory (optional, `LARUCHE_PARADIGM_URL`): a trusted reflex may
     // decide a tool call instead of the model; every verified tool result and the mission
     // end are reported back. Absent or unreachable, the loop runs exactly as before.
-    let paradigm = crate::paradigm_pont::ParadigmClient::depuis_env(session.id.to_string());
+    let paradigm = crate::paradigm_pont::ParadigmClient::depuis_env(
+        session.id.to_string(),
+        session.working_dir.as_ref().map(|p| p.display().to_string()),
+    );
     let four_paradigm = paradigm.as_ref().map(|client| crate::paradigm_pont::FournisseurParadigm {
         inner: &four,
         client: client.clone(),
@@ -3115,8 +3118,14 @@ pub async fn executer_avec_bilan(
         None,
     )
     .await?;
+    // The mission end closes the Paradigm episode unless the caller verifies the outcome
+    // itself and closes it (`LARUCHE_PARADIGM_CLOSE=external`), which is stricter than
+    // trusting the model's own claim of completion.
     if let Some(client) = paradigm.as_ref() {
-        client.cloturer(&bilan.fin).await;
+        let externe = std::env::var("LARUCHE_PARADIGM_CLOSE").map(|v| v == "external").unwrap_or(false);
+        if !externe {
+            client.cloturer(&bilan.fin).await;
+        }
     }
 
     // Agent reaction, only when the user enabled it. Stripped HERE, before the
