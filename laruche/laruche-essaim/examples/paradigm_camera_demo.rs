@@ -86,8 +86,12 @@ fn env_or(name: &str, default: &str) -> String {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let repeats: usize = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(4);
-    let paradigm_url = env_or("LARUCHE_PARADIGM_URL", "");
+    let arg = std::env::args().nth(1).unwrap_or_default();
+    // `preflight`: one P1 mission with Paradigm off, to check that the provider accepts the
+    // image the camera returns. Outside every metric.
+    let preflight = arg == "preflight";
+    let repeats: usize = if preflight { 0 } else { arg.parse().ok().unwrap_or(4) };
+    let paradigm_url = if preflight { String::new() } else { env_or("LARUCHE_PARADIGM_URL", "") };
     let base_config = EssaimConfig {
         provider: env_or("LARUCHE_PROVIDER", "ollama"),
         model: env_or("LARUCHE_MODEL", "qwen3:4b-instruct"),
@@ -119,7 +123,11 @@ async fn main() -> anyhow::Result<()> {
     for _ in 0..repeats {
         schedule.extend(PATTERN.iter().map(|id| (1usize, *id)));
     }
-    schedule.extend(PHASE2.iter().map(|id| (2usize, *id)));
+    if preflight {
+        schedule.push((1usize, "P1"));
+    } else {
+        schedule.extend(PHASE2.iter().map(|id| (2usize, *id)));
+    }
 
     let base = tempfile::tempdir()?;
     let dir_path = base.path().join("workspace");
@@ -137,14 +145,21 @@ async fn main() -> anyhow::Result<()> {
         }
         let mut session = Session::new(&config.model);
         session.working_dir = Some(dir_path.clone());
-        let (tx, mut rx) = tokio::sync::broadcast::channel::<ChatEvent>(256);
+        let (tx, mut rx) = tokio::sync::broadcast::channel::<ChatEvent>(4096);
         let (app_tx, app_rx) = tokio::sync::mpsc::channel::<ApprovalResponse>(8);
         let watcher = tokio::spawn(async move {
             let mut calls = Vec::new();
             let mut captures = 0usize;
             let mut forbidden = 0usize;
             let mut camera_executions = 0usize;
-            while let Ok(ev) = rx.recv().await {
+            // A lagged receiver must keep going: stopping here would leave every later
+            // approval request unanswered and the mission waiting forever.
+            loop {
+                let ev = match rx.recv().await {
+                    Ok(ev) => ev,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                };
                 match ev {
                     ChatEvent::ToolCall { name, args, .. } => {
                         let brief = args.get("action").or_else(|| args.get("command")).or_else(|| args.get("path")).and_then(|v| v.as_str()).unwrap_or("").to_string();

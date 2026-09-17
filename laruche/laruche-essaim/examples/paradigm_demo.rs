@@ -170,12 +170,19 @@ async fn main() -> anyhow::Result<()> {
         std::env::set_current_dir(dir.path())?;
         let mut session = Session::new(&config.model);
         session.working_dir = Some(dir.path().to_path_buf());
-        let (tx, mut rx) = tokio::sync::broadcast::channel::<ChatEvent>(256);
+        let (tx, mut rx) = tokio::sync::broadcast::channel::<ChatEvent>(4096);
         let (app_tx, app_rx) = tokio::sync::mpsc::channel::<ApprovalResponse>(8);
         let workspace = dir.path().to_path_buf();
         let printer = tokio::spawn(async move {
             let mut calls = Vec::new();
-            while let Ok(ev) = rx.recv().await {
+            // A lagged receiver must keep going: stopping here would leave every later
+            // approval request unanswered and the mission waiting forever.
+            loop {
+                let ev = match rx.recv().await {
+                    Ok(ev) => ev,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                };
                 match ev {
                     ChatEvent::ToolCall { name, args, .. } => {
                         let brief = args.get("command").or_else(|| args.get("path")).and_then(|v| v.as_str()).unwrap_or("").to_string();
