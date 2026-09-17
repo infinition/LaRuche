@@ -140,7 +140,8 @@ impl ParadigmClient {
         let corps = json!({
             "session": self.session,
             "appel": {"id": appel.id, "nom": appel.nom, "args": appel.args},
-            "result": {"ok": resultat.ok, "sortie": sortie, "incertain": resultat.incertain},
+            // The number of images is the verifiable postcondition of a capture.
+            "result": {"ok": resultat.ok, "sortie": sortie, "incertain": resultat.incertain, "images": resultat.images.len()},
             "source": source,
             "usage": usage,
         });
