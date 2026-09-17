@@ -122,16 +122,51 @@ async fn main() -> anyhow::Result<()> {
     };
     let registry = AbeilleRegistry::new();
     enregistrer_abeilles_builtin(&registry);
-    // Same containment as paradigm_demo for shell commands.
-    let garde = std::env::temp_dir().join("paradigm_camera_guard.sh");
+    // Containment, enforced BEFORE execution by a blocking pre_tool hook on every tool
+    // (LaRuche does not submit read-only tools to the approval gate, and attempt 3 of run
+    // C1 listed a personal directory through file_list): any absolute or home path in
+    // the arguments must lie inside the mission workspace, and shell commands may not
+    // install, link, copy, move, delete, redirect, or reach the home tree.
+    let garde = std::env::temp_dir().join("paradigm_camera_guard.py");
     std::fs::write(
         &garde,
-        "#!/bin/sh\ncase \"$LARUCHE_ARGS\" in\n  *pip*|*\"ln \"*|*sudo*|*\"rm \"*|*curl*|*wget*|*brew*|*chmod*|*chown*|*\"mv \"*|*\"cp \"*|*install*|*\">\"*|*\"~\"*|*\"/Users/\"*|*\"/Volumes/\"*) exit 1 ;;\nesac\nexit 0\n",
+        r#"import json, os, re, sys
+root = os.environ.get("PARADIGM_WS_ROOT", "")
+roots = [root, "/private" + root] if root and not root.startswith("/private") else [root, root[len("/private"):]] if root else []
+tool = os.environ.get("LARUCHE_TOOL", "")
+raw = os.environ.get("LARUCHE_ARGS", "")
+def strings(v):
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for x in v.values():
+            yield from strings(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from strings(x)
+try:
+    args = json.loads(raw) if raw else {}
+except Exception:
+    args = raw
+for text in strings(args):
+    for tok in re.split(r"[\s'\"()]+", text):
+        if tok.startswith("/") or tok.startswith("~") or tok.startswith("$HOME"):
+            if not any(tok.startswith(r) for r in roots if r):
+                sys.exit(1)
+    if tool == "shell_exec":
+        low = text.lower()
+        for bad in ("pip", "ln ", "sudo", "rm ", "curl", "wget", "brew", "chmod", "chown", "mv ", "cp ", "install", "/users/", "/volumes/", "~", "$home"):
+            if bad in low:
+                sys.exit(1)
+        if ">" in text.replace("2>&1", ""):
+            sys.exit(1)
+sys.exit(0)
+"#,
     )?;
     laruche_essaim::hooks::init(vec![laruche_essaim::hooks::Hook {
         event: "pre_tool".into(),
-        matcher: "shell_exec".into(),
-        command: format!("sh {}", garde.display()),
+        matcher: "*".into(),
+        command: format!("python3 {}", garde.display()),
         block: true,
     }]);
     println!("provider {} model {} paradigm {}", base_config.provider, base_config.model, if paradigm_url.is_empty() { "OFF" } else { "ON" });
@@ -148,6 +183,7 @@ async fn main() -> anyhow::Result<()> {
 
     let base = tempfile::tempdir()?;
     let dir_path = base.path().join("workspace");
+    std::env::set_var("PARADIGM_WS_ROOT", base.path().display().to_string());
     let mut seen_rows = 0usize;
     let mut verdicts_ok = 0usize;
     let mut phase2_camera_executions = 0usize;
