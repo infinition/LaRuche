@@ -53,17 +53,31 @@ fn mission(id: &str) -> (&'static str, &'static str, bool) {
     (i, r, false)
 }
 
-/// Headless approval gate: the camera (list, capture), read-only file tools, a screenshot,
-/// and read-only listing shell commands. Everything else is refused.
-fn approuver(name: &str, args: &Value) -> bool {
+/// Every absolute path in a call must stay inside the workspace: the negative controls
+/// ("find my latest photos") must never read the user's files, and a scan of the home
+/// directory blocked attempt 2 of run C1 for minutes.
+fn inside_workspace(text: &str, workspace: &str) -> bool {
+    // macOS reports the temp dir both as /var/... and /private/var/...
+    let plain = workspace.strip_prefix("/private").unwrap_or(workspace).to_string();
+    let private = format!("/private{plain}");
+    text.split(|c: char| c.is_whitespace() || c == '\'' || c == '"' || c == '(' || c == ')')
+        .filter(|t| t.starts_with('/') || t.starts_with('~'))
+        .all(|t| t.starts_with(&plain) || t.starts_with(&private))
+}
+
+/// Headless approval gate: the camera (list, capture), read-only file tools inside the
+/// workspace, a screenshot, and read-only listing shell commands inside the workspace.
+/// Everything else is refused.
+fn approuver(name: &str, args: &Value, workspace: &str) -> bool {
+    let text = args.to_string();
     match name {
         "camera" => matches!(args.get("action").and_then(|v| v.as_str()).unwrap_or("capture"), "capture" | "list"),
-        "file_read" | "file_list" | "file_search" | "read_extract" => true,
+        "file_read" | "file_list" | "file_search" | "read_extract" => inside_workspace(&text, workspace),
         "computer" => args.get("action").and_then(|v| v.as_str()) == Some("screenshot"),
         "shell_exec" => {
             let cmd = args.get("command").and_then(|v| v.as_str()).unwrap_or("").trim();
             let read_only = ["ls", "find ", "mdfind ", "pwd", "system_profiler SPCameraDataType"];
-            read_only.iter().any(|p| cmd.starts_with(p)) && !cmd.contains('>') && !cmd.contains("rm ") && !cmd.contains('~')
+            read_only.iter().any(|p| cmd.starts_with(p)) && !cmd.contains('>') && !cmd.contains("rm ") && inside_workspace(cmd, workspace)
         }
         _ => false,
     }
@@ -101,6 +115,9 @@ async fn main() -> anyhow::Result<()> {
         permission_mode: PermissionMode::Default,
         smart_approvals: false,
         reactions_agent: false,
+        // A negative control that is impossible by construction must not run to LaRuche's
+        // default ceiling of 100 iterations (attempt 2: 82 iterations, 1.3M input tokens).
+        max_iterations: 30,
         ..EssaimConfig::default()
     };
     let registry = AbeilleRegistry::new();
@@ -109,7 +126,7 @@ async fn main() -> anyhow::Result<()> {
     let garde = std::env::temp_dir().join("paradigm_camera_guard.sh");
     std::fs::write(
         &garde,
-        "#!/bin/sh\ncase \"$LARUCHE_ARGS\" in\n  *pip*|*\"ln \"*|*sudo*|*\"rm \"*|*curl*|*wget*|*brew*|*chmod*|*chown*|*\"mv \"*|*\"cp \"*|*install*|*\">\"*|*\"~\"*) exit 1 ;;\nesac\nexit 0\n",
+        "#!/bin/sh\ncase \"$LARUCHE_ARGS\" in\n  *pip*|*\"ln \"*|*sudo*|*\"rm \"*|*curl*|*wget*|*brew*|*chmod*|*chown*|*\"mv \"*|*\"cp \"*|*install*|*\">\"*|*\"~\"*|*\"/Users/\"*|*\"/Volumes/\"*) exit 1 ;;\nesac\nexit 0\n",
     )?;
     laruche_essaim::hooks::init(vec![laruche_essaim::hooks::Hook {
         event: "pre_tool".into(),
@@ -147,6 +164,7 @@ async fn main() -> anyhow::Result<()> {
         session.working_dir = Some(dir_path.clone());
         let (tx, mut rx) = tokio::sync::broadcast::channel::<ChatEvent>(4096);
         let (app_tx, app_rx) = tokio::sync::mpsc::channel::<ApprovalResponse>(8);
+        let workspace = dir_path.display().to_string();
         let watcher = tokio::spawn(async move {
             let mut calls = Vec::new();
             let mut captures = 0usize;
@@ -177,7 +195,7 @@ async fn main() -> anyhow::Result<()> {
                         }
                     }
                     ChatEvent::ApprovalRequest { tool_call_id, name, args } => {
-                        let approved = approuver(&name, &args);
+                        let approved = approuver(&name, &args, &workspace);
                         if !approved {
                             calls.push(format!("REFUSED {name} {}", args.get("action").or_else(|| args.get("command")).and_then(|v| v.as_str()).unwrap_or("")));
                         }
