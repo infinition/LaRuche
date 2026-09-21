@@ -17,6 +17,7 @@ members = [
     "laruche-local",
     "outils/icones",
     "laruche-bureau",
+    "laruche-apple",
 ]
 # `cargo build` a la racine ne construit pas les outils ponctuels: le generateur
 # d'icones ne sert qu'a la demande, et ses dependances de rendu n'ont rien a faire

@@ -5923,6 +5923,14 @@
     "en": "Local models",
     "fr": "Modèles locaux"
   },
+  "settings.appleProviderType": {
+    "en": "Apple, on this Mac",
+    "fr": "Apple, sur ce Mac"
+  },
+  "settings.appleProviderDesc": {
+    "en": "Asks the model macOS already carries. Nothing to download, nothing to start, no address, no key: the model belongs to the system and is shared with every application that asks for it. Its context is {contexte} tokens, input and output together, so long threads get trimmed. It writes text only: its tools travel in the system prompt, and the memory keeps running on the engine LaRuche carries, because Apple offers no embeddings.",
+    "fr": "Interroge le modèle que macOS porte déjà. Rien à télécharger, rien à lancer, ni adresse ni clé : le modèle appartient au système et il est partagé avec toutes les applications qui le demandent. Son contexte est de {contexte} tokens, entrée et sortie confondues, donc les longs fils sont raccourcis. Il n'écrit que du texte : ses outils passent par le prompt système, et la mémoire continue de tourner sur le moteur que LaRuche embarque, parce qu'Apple ne propose aucun embedding."
+  },
   "settings.localProviderType": {
     "en": "LaRuche local (built-in llama.cpp)",
     "fr": "LaRuche local (llama.cpp intégré)"

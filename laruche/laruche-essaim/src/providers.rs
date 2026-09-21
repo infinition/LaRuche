@@ -813,6 +813,7 @@ pub async fn provider_chat_stream_effort(
         PROVIDER_LARUCHE_LOCAL => {
             laruche_local_chat_stream(model, messages, temperature, max_tokens, tools, effort).await
         }
+        PROVIDER_APPLE => apple_chat_stream(messages, temperature, max_tokens, tools).await,
         "openai" | "miel" => {
             openai_chat_stream(
                 model,
@@ -983,6 +984,237 @@ async fn laruche_local_chat_stream(
         effort,
     )
     .await
+}
+
+// ─── Apple, le modele que macOS porte deja ──────────────────────────────────
+//
+// Le seul fournisseur sans adresse ni cle: le modele appartient au systeme, il
+// est partage avec toutes les applications qui le demandent, et le framework
+// est joint directement depuis le binaire. Rien a telecharger, rien a lancer.
+//
+// Il n ecrit que du texte. Les outils passent donc par le rail texte, comme
+// pour le moteur livre: voir `outils_natifs_pour` dans le pont de butinage.
+
+/// Le modele embarque de macOS.
+pub const PROVIDER_APPLE: &str = "apple";
+
+/// Le contexte du modele d Apple, entree et sortie confondues. Mesure, pas
+/// suppose: la generation passe a 7993 tokens et est refusee a 8373.
+pub const APPLE_CONTEXTE: u32 = 8192;
+
+/// Le framework prend la consigne une fois et l echange en un seul texte, la
+/// ou les autres recoivent une liste de tours. La conversation est donc
+/// ecrite, et les consignes sont rassemblees en tete.
+#[cfg(target_os = "macos")]
+fn apple_mise_a_plat(messages: &[serde_json::Value]) -> (String, String, bool) {
+    fn texte(m: &serde_json::Value) -> String {
+        match &m["content"] {
+            serde_json::Value::String(t) => t.clone(),
+            serde_json::Value::Array(parts) => parts
+                .iter()
+                .filter_map(|p| p["text"].as_str())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => String::new(),
+        }
+    }
+    let mut consignes = Vec::new();
+    let mut tours = Vec::new();
+    let mut images = false;
+    for m in messages {
+        if m["content"].is_array()
+            && m["content"]
+                .as_array()
+                .is_some_and(|p| p.iter().any(|x| x["type"] == "image_url"))
+        {
+            images = true;
+        }
+        let corps = texte(m);
+        if corps.trim().is_empty() {
+            continue;
+        }
+        match m["role"].as_str().unwrap_or("user") {
+            "system" => consignes.push(corps),
+            "assistant" => tours.push(format!("Assistant: {corps}")),
+            "tool" => tours.push(format!("Observation: {corps}")),
+            _ => tours.push(format!("User: {corps}")),
+        }
+    }
+    // Un seul tour utilisateur n a pas besoin d etre etiquete.
+    let invite = match tours.as_slice() {
+        [seul] => seul.strip_prefix("User: ").unwrap_or(seul).to_string(),
+        _ => tours.join("\n\n"),
+    };
+    (consignes.join("\n\n"), invite, images)
+}
+
+#[cfg(not(target_os = "macos"))]
+async fn apple_chat_stream(
+    _messages: &[serde_json::Value],
+    _temperature: f32,
+    _max_tokens: u32,
+    _tools: Option<&[serde_json::Value]>,
+) -> Result<Pin<Box<dyn Stream<Item = OllamaChunk> + Send>>> {
+    Err(anyhow::anyhow!(ProviderError {
+        status: 422,
+        body: "Apple's on-device model only exists on macOS.".to_string(),
+        retry_after: None,
+    }))
+}
+
+#[cfg(target_os = "macos")]
+async fn apple_chat_stream(
+    messages: &[serde_json::Value],
+    temperature: f32,
+    max_tokens: u32,
+    tools: Option<&[serde_json::Value]>,
+) -> Result<Pin<Box<dyn Stream<Item = OllamaChunk> + Send>>> {
+    // Le rail texte porte les outils pour ce moteur. Si un appelant envoie
+    // quand meme le tableau natif, on ne l enterre pas en silence.
+    if tools.is_some_and(|t| !t.is_empty()) {
+        tracing::warn!(
+            "Apple: native tool definitions ignored, this engine reads its tools from the system prompt"
+        );
+    }
+    let etat = laruche_apple::availability();
+    if etat != laruche_apple::Availability::Ready {
+        return Err(anyhow::anyhow!(ProviderError {
+            status: 422,
+            body: etat.reason().to_string(),
+            retry_after: None,
+        }));
+    }
+    let (consignes, invite, images) = apple_mise_a_plat(messages);
+    // Meme statut qu un projecteur de vision absent: 400 se relit comme un
+    // refus d image, le tour est rejoue sans elle au lieu de casser la boucle.
+    if images {
+        return Err(anyhow::anyhow!(ProviderError {
+            status: 400,
+            body: "Apple's on-device model reads text only: no image is being sent to it."
+                .to_string(),
+            retry_after: None,
+        }));
+    }
+    let annule = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (mut morceaux, fin) = laruche_apple::stream(
+        consignes,
+        invite,
+        temperature as f64,
+        max_tokens,
+        annule.clone(),
+    );
+    let (tx, rx) = tokio::sync::mpsc::channel::<OllamaChunk>(64);
+    tokio::spawn(async move {
+        let mut ecrit = 0usize;
+        while let Some(piece) = morceaux.recv().await {
+            ecrit += piece.chars().count();
+            let morceau = OllamaChunk {
+                text: piece,
+                done: false,
+                finish_reason: None,
+                eval_count: None,
+                eval_duration: None,
+                prompt_eval_count: None,
+                tool_calls: None,
+                reasoning: None,
+                reasoning_delta: None,
+            };
+            // Le consommateur a lache le flux: on demande l arret au pont,
+            // sinon le modele continue d ecrire pour personne.
+            if tx.send(morceau).await.is_err() {
+                annule.store(true, std::sync::atomic::Ordering::SeqCst);
+                return;
+            }
+        }
+        let (raison, echec) = match fin.await {
+            Ok(Ok(_)) => ("stop", None),
+            Ok(Err(e)) => ("provider_error", Some(e)),
+            Err(_) => ("stream_error", Some("the model did not answer".to_string())),
+        };
+        if let Some(e) = &echec {
+            tracing::error!(error = %e, "Apple on-device model");
+        }
+        let _ = tx
+            .send(OllamaChunk {
+                text: String::new(),
+                done: true,
+                finish_reason: Some(raison.to_string()),
+                // Apple ne rapporte aucun compte. L estimation a quatre
+                // caracteres par token est celle que le reste du code emploie,
+                // et la compaction a besoin d un nombre, pas d une absence.
+                eval_count: Some((ecrit / 4) as u64),
+                eval_duration: None,
+                prompt_eval_count: None,
+                tool_calls: None,
+                reasoning: None,
+                reasoning_delta: None,
+            })
+            .await;
+    });
+    Ok(Box::pin(ReceiverStream::new(rx)))
+}
+
+/// La mise a plat est le seul endroit ou un tour peut disparaitre sans bruit.
+#[cfg(all(test, target_os = "macos"))]
+mod tests_apple {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn une_seule_question_reste_nue() {
+        let (consignes, invite, images) =
+            apple_mise_a_plat(&[json!({"role": "user", "content": "Que fait RRF ?"})]);
+        assert_eq!(consignes, "");
+        assert_eq!(invite, "Que fait RRF ?");
+        assert!(!images);
+    }
+
+    #[test]
+    fn les_consignes_se_rassemblent_en_tete() {
+        let (consignes, invite, _) = apple_mise_a_plat(&[
+            json!({"role": "system", "content": "Reponds en francais."}),
+            json!({"role": "user", "content": "Bonjour"}),
+            json!({"role": "system", "content": "Sois bref."}),
+        ]);
+        assert_eq!(consignes, "Reponds en francais.\n\nSois bref.");
+        assert_eq!(invite, "Bonjour");
+    }
+
+    #[test]
+    fn echange_ecrit_avec_ses_roles() {
+        let (_, invite, _) = apple_mise_a_plat(&[
+            json!({"role": "user", "content": "Ouvre le fichier"}),
+            json!({"role": "assistant", "content": "Je regarde"}),
+            json!({"role": "tool", "content": "42 lignes"}),
+            json!({"role": "user", "content": "Et alors ?"}),
+        ]);
+        assert_eq!(
+            invite,
+            "User: Ouvre le fichier\n\nAssistant: Je regarde\n\nObservation: 42 lignes\n\nUser: Et alors ?"
+        );
+    }
+
+    #[test]
+    fn le_texte_dun_contenu_multimodal_survit_et_l_image_est_signalee() {
+        let (_, invite, images) = apple_mise_a_plat(&[json!({
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "Decris ceci"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}
+            ]
+        })]);
+        assert_eq!(invite, "Decris ceci");
+        assert!(images, "l image doit etre signalee, pas jetee en silence");
+    }
+
+    #[test]
+    fn un_tour_vide_ne_laisse_pas_d_etiquette_orpheline() {
+        let (_, invite, _) = apple_mise_a_plat(&[
+            json!({"role": "user", "content": "   "}),
+            json!({"role": "user", "content": "La vraie question"}),
+        ]);
+        assert_eq!(invite, "La vraie question");
+    }
 }
 
 // ─── Signer mesh ────────────────────────────────────────────────────────────

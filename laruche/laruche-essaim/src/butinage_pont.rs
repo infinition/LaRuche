@@ -2422,10 +2422,16 @@ fn protocole_texte_pour(config: &EssaimConfig) -> bool {
 }
 
 /// Does the provider receive the native `tools` array? Every provider but the
-/// built-in engine, which reads its tools from the system prompt (see the
-/// bridge's call site for why).
+/// two that read their tools from the system prompt: the built-in engine (see
+/// the bridge's call site for why) and Apple's on-device model, whose bridge
+/// writes text and nothing else. Both already take the text rail from
+/// `protocole_texte_pour`; handing them the native array on top is the pair of
+/// contradictory protocols that sent deepseek calling `$TOOL_NAME` in a loop.
 fn outils_natifs_pour(provider: &str) -> bool {
-    provider != crate::providers::PROVIDER_LARUCHE_LOCAL
+    !matches!(
+        provider,
+        crate::providers::PROVIDER_LARUCHE_LOCAL | crate::providers::PROVIDER_APPLE
+    )
 }
 
 /// May a `system` message travel at the TAIL of the outgoing context?
@@ -2532,6 +2538,49 @@ mod tests_image_outil {
         let out = convertir_messages(&msgs);
         let n = out.iter().filter(|m| image_du_message(m).is_some()).count();
         assert_eq!(n, 1, "exactement un message doit porter l'image: {out:#?}");
+    }
+}
+
+/// Les deux moteurs qui lisent leurs outils dans le prompt systeme doivent
+/// prendre le rail texte ET refuser le tableau natif. En tenir un sans
+/// l autre redonne au modele les deux conventions contradictoires.
+#[cfg(test)]
+mod tests_outils_apple {
+    use super::*;
+
+    fn cfg(provider: &str) -> EssaimConfig {
+        EssaimConfig {
+            provider: provider.to_string(),
+            ..EssaimConfig::default()
+        }
+    }
+
+    #[test]
+    fn apple_lit_ses_outils_dans_le_prompt() {
+        assert!(!outils_natifs_pour(crate::providers::PROVIDER_APPLE));
+        assert!(protocole_texte_pour(&cfg(crate::providers::PROVIDER_APPLE)));
+    }
+
+    #[test]
+    fn le_moteur_livre_garde_la_meme_regle() {
+        assert!(!outils_natifs_pour(
+            crate::providers::PROVIDER_LARUCHE_LOCAL
+        ));
+    }
+
+    #[test]
+    fn les_fournisseurs_natifs_gardent_le_tableau() {
+        for p in ["openai", "anthropic", "miel", "codex"] {
+            assert!(outils_natifs_pour(p), "{p} a perdu ses outils natifs");
+            assert!(!protocole_texte_pour(&cfg(p)), "{p} a gagne le rail texte");
+        }
+    }
+
+    /// Le framework prend la consigne en tete: un systeme en queue serait
+    /// remonte et perdrait la recence qui lui donne son sens.
+    #[test]
+    fn apple_ne_garde_pas_le_systeme_en_queue() {
+        assert!(!systeme_en_queue_pour(&cfg(crate::providers::PROVIDER_APPLE)));
     }
 }
 

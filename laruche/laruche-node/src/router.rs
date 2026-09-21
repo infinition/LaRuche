@@ -198,6 +198,7 @@ pub(crate) fn build_router(state: Arc<AppState>) -> Router {
             "/api/memory/embeddings/modeles",
             post(embeddings_config::api_modeles),
         )
+        .route("/api/local/apple", get(local_api::api_apple))
         .route("/api/local/moteur", get(moteur_local_api::api_get))
         .route("/api/local/moteur/redetecter", post(moteur_local_api::api_redetecter))
         .route(

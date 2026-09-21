@@ -1544,7 +1544,7 @@ LaRuche.Settings = (function(){
   function _providerIconHtml(p) {
     p = p || {};
     var provider = (p.provider || '').toLowerCase();
-    var fallback = provider === 'codex' ? 'AI' : provider === 'anthropic' ? 'A' : provider === 'ollama' ? 'O' : provider === 'laruche_local' ? '🐝' : 'LL';
+    var fallback = provider === 'codex' ? 'AI' : provider === 'anthropic' ? 'A' : provider === 'ollama' ? 'O' : provider === 'laruche_local' ? '🐝' : provider === 'apple' ? '' : 'LL';
     var favicon = _providerFaviconUrl(p.base_url);
     return '<span class="provider-favicon" aria-hidden="true">'+
       '<span class="provider-favicon-fallback">'+fallback+'</span>'+
@@ -1585,7 +1585,7 @@ LaRuche.Settings = (function(){
       var p = profiles[id];
       var isActive = (id === active.profile_id);
       var modelCount = (p.models || []).length;
-      var provLabel = p.provider === 'ollama' ? 'Ollama' : p.provider === 'anthropic' ? 'Anthropic' : p.provider === 'codex' ? 'ChatGPT Codex' : p.provider === 'laruche_local' ? LaRuche.i18n.t('settings.localProviderType') : 'OpenAI-compat';
+      var provLabel = p.provider === 'ollama' ? 'Ollama' : p.provider === 'anthropic' ? 'Anthropic' : p.provider === 'codex' ? 'ChatGPT Codex' : p.provider === 'laruche_local' ? LaRuche.i18n.t('settings.localProviderType') : p.provider === 'apple' ? LaRuche.i18n.t('settings.appleProviderType') : 'OpenAI-compat';
       // SHARED BY A PEER: base_url = private LAN IP (not loopback) -> separate card, read-only
       // (we don't re-share / edit someone else's provider).
       var _bu = (p.base_url||'').toLowerCase();
@@ -1621,7 +1621,7 @@ LaRuche.Settings = (function(){
       var codexAuthHtml = p.provider === 'codex'
         ? '<div id="codexAuthBox" class="codex-auth-inline">'+LaRuche.i18n.t('settings.codexLoading')+'</div>'
         : '';
-      var apiKeyHtml = (p.provider === 'codex' || p.provider === 'laruche_local') ? '' :
+      var apiKeyHtml = (p.provider === 'codex' || p.provider === 'laruche_local' || p.provider === 'apple') ? '' :
         '<div class="settings-row"><span class="settings-label">'+LaRuche.i18n.t('settings.apiKeyLabel')+'</span><span class="settings-value">'+(p.api_key?LaRuche.i18n.t('settings.apiKeySet'):LaRuche.i18n.t('settings.apiKeyNone'))+'</span></div>';
 
       var _vis = p.visibility || 'prive';
@@ -2452,9 +2452,11 @@ LaRuche.Settings = (function(){
     fetch('/api/auth/codex/logout',{method:'POST'}).then(function(){ refreshCodexStatus(); });
   }
 
-  function showProfileForm(editId) {
+  async function showProfileForm(editId) {
     var container = document.getElementById('profileFormContainer');
     if(!container) return;
+    // L etat du modele du systeme d abord: la liste des types en depend.
+    await chargerApple();
     // If editing, fetch current data
     if(editId) {
       fetch('/api/profiles').then(function(r){return r.json();}).then(function(data){
@@ -2490,9 +2492,13 @@ LaRuche.Settings = (function(){
       '<option value="lmstudio"'+(provType==='lmstudio'?' selected':'')+'>LM Studio</option>'+
       '<option value="vllm"'+(provType==='vllm'?' selected':'')+'>vLLM</option>'+
       '<option value="anthropic"'+(provType==='anthropic'?' selected':'')+'>Anthropic</option>'+
+      /* Propose seulement la ou un tel modele existe: ailleurs l entree ne
+         serait qu une promesse que le systeme ne peut pas tenir. */
+      (APPLE.supporte ? '<option value="apple"'+(provType==='apple'?' selected':'')+'>'+LaRuche.i18n.t('settings.appleProviderType')+'</option>' : '')+
       '</select></div>'+
       '<div class="form-group"><label class="form-label">'+LaRuche.i18n.t('settings.pfBaseUrlLabel')+'</label>'+
       '<input class="form-input" id="pfBaseUrl" value="'+LaRuche.Utils.esc(p.base_url||defaultUrls[provType]||'')+'" placeholder="'+defaultUrls[provType]+'"></div>'+
+      '<div class="form-group" id="pfAppleNote" style="display:none"></div>'+
       /* Two ways to give the key. Typing it stores the secret inside the profile file;
          picking one from the vault stores a `${NAME}` reference that secrets::substituer
          expands at call time, so the value stays in one place and never sits in a second
@@ -2516,6 +2522,34 @@ LaRuche.Settings = (function(){
     // Reopening a profile that already references the vault: fill the picker so the
     // chosen entry shows up selected instead of an empty select.
     if(_estRefSecret(p.api_key)) secretPick();
+    // Le formulaire s ouvre deja dans le bon etat, pas seulement au changement.
+    majFormulaireApple();
+  }
+
+  /* Ce que le systeme dit de son propre modele. Lu une fois, avant d ouvrir le
+     formulaire: sans reponse on reste sur un refus poli plutot que de proposer
+     une entree qui ne marcherait pas. */
+  var APPLE = {supporte:false, pret:false, raison:'', contexte:0};
+  async function chargerApple() {
+    try {
+      APPLE = await fetch('/api/local/apple', {cache:'no-store'}).then(function(r){ return r.json(); });
+    } catch(e) { /* le formulaire s ouvre sans l entree */ }
+  }
+
+  /* Ni adresse ni cle: le modele appartient au systeme. Le champ d adresse est
+     donc masque, et la raison d une indisponibilite est dite ici plutot que
+     decouverte a la premiere question. */
+  function majFormulaireApple() {
+    var prov = (document.getElementById('pfProvider')||{}).value;
+    var groupe = (document.getElementById('pfBaseUrl')||{}).parentElement;
+    var note = document.getElementById('pfAppleNote');
+    if(groupe) groupe.style.display = prov === 'apple' ? 'none' : '';
+    if(note) {
+      note.style.display = prov === 'apple' ? '' : 'none';
+      note.innerHTML = LaRuche.Utils.esc(
+        LaRuche.i18n.t('settings.appleProviderDesc').replace('{contexte}', APPLE.contexte || 8192)
+      ) + (APPLE.pret ? '' : '<br><b>'+LaRuche.Utils.esc(APPLE.raison||'')+'</b>');
+    }
   }
 
   function onProfileProviderChange() {
@@ -2528,6 +2562,7 @@ LaRuche.Settings = (function(){
     if(!urlField.value || estPreset) {
       urlField.value = defaultUrls[prov] || '';
     }
+    majFormulaireApple();
   }
 
   function saveProfile() {

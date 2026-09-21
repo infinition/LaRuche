@@ -3467,6 +3467,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "laruche-apple"
+version = "1.7.0"
+dependencies = [
+ "tokio",
+]
+
+[[package]]
 name = "laruche-bureau"
 version = "1.7.0"
 dependencies = [
@@ -3558,6 +3565,7 @@ dependencies = [
  "hostname",
  "image",
  "jsonschema",
+ "laruche-apple",
  "laruche-butinage",
  "laruche-compaction",
  "laruche-kanban",
@@ -3683,6 +3691,7 @@ dependencies = [
  "ed25519-dalek",
  "futures-util",
  "include_dir",
+ "laruche-apple",
  "laruche-essaim",
  "laruche-events",
  "laruche-kanban",

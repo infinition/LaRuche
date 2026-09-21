@@ -51,6 +51,44 @@ pub(crate) fn dossier_brouillon() -> std::path::PathBuf {
 }
 
 /// GET /api/cwd: le bureau courant de l'agent.
+/// Ce que le diagnostic doit dire du modele d Apple: s il peut repondre, et
+/// sinon la phrase qui envoie l utilisateur au bon endroit. Le crate n existe
+/// que sur macOS, et lui-meme se construit a vide si le SDK ne porte pas le
+/// framework, d ou les deux etages de conditions.
+#[cfg(target_os = "macos")]
+fn etat_apple() -> (bool, String) {
+    let etat = laruche_apple::availability();
+    if etat == laruche_apple::Availability::Ready {
+        return (
+            true,
+            "Apple's on-device model is ready: nothing to download, nothing to start.".to_string(),
+        );
+    }
+    (false, etat.reason().to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn etat_apple() -> (bool, String) {
+    (
+        false,
+        "Apple's on-device model only exists on macOS.".to_string(),
+    )
+}
+
+/// GET /api/local/apple - ce que l interface doit savoir du modele d Apple:
+/// s il existe sur ce systeme, s il peut repondre, et sinon pourquoi.
+pub(crate) async fn api_apple() -> Json<serde_json::Value> {
+    let (pret, raison) = etat_apple();
+    Json(serde_json::json!({
+        "supporte": cfg!(target_os = "macos"),
+        "pret": pret,
+        "raison": raison,
+        // Entree et sortie confondues: l interface en a besoin pour avertir
+        // avant qu un long fil ne se fasse raccourcir.
+        "contexte": laruche_essaim::providers::APPLE_CONTEXTE,
+    }))
+}
+
 pub(crate) async fn api_get_cwd(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
     let cwd = state.dossier_travail.read().await.display().to_string();
     let foyer = std::env::current_dir()
@@ -258,6 +296,9 @@ pub(crate) async fn api_onboarding(State(state): State<Arc<AppState>>) -> Json<s
         // The shipped engine has no address to probe: it is "reachable" when a
         // llama-server binary exists and the chosen file is in the folder.
         "laruche_local" => ("LaRuche local".into(), None, String::new()),
+        // Apple's own model has no address either, and nothing to install: the
+        // system either carries it or says why it cannot.
+        "apple" => ("Apple, on this Mac".into(), None, String::new()),
         pair if pair.starts_with("peer:") => ("Swarm node".into(), None, String::new()),
         autre => (
             format!("{autre} (OpenAI-compatible)"),
@@ -313,6 +354,11 @@ pub(crate) async fn api_onboarding(State(state): State<Arc<AppState>>) -> Json<s
             (Some(_), false) => format!("The model \"{modele}\" is not in the models folder (Settings > Local models)."),
             (Some(b), true) => format!("Built-in engine ready ({}), started on demand for {modele}.", b.version.clone().unwrap_or_else(|| "llama-server".into())),
         });
+    }
+    if provider == "apple" {
+        let etat = etat_apple();
+        backend_ok = etat.0;
+        instruction_locale = Some(etat.1);
     }
     steps.push(serde_json::json!({
         "step": 1, "title": format!("LLM backend - {nom_backend}"),

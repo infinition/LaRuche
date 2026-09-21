@@ -1,0 +1,9 @@
+[package]
+name = "laruche-apple"
+version.workspace = true
+edition.workspace = true
+description = "Le modele embarque de macOS, joint par le framework FoundationModels"
+license.workspace = true
+
+[dependencies]
+tokio.workspace = true
