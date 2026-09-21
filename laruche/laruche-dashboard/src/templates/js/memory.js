@@ -487,7 +487,7 @@ LaRuche.Memory = (function(){
     var d = embedState, t = LaRuche.i18n.t;
     var rows = [];
     function row(k, v){ if(v == null || v === '') return; rows.push('<div class="mem2-embed-kv"><span>'+esc(t(k))+'</span><span>'+esc(String(v))+'</span></div>'); }
-    row('memory.embedDetailModel', d.modele || '—');
+    row('memory.embedDetailModel', d.modele || '-');
     row('memory.embedDetailEngine', d.moteur === 'pret' ? t('memory.embedDetailReady') : (d.moteur === 'indisponible' ? t('memory.embedDetailDown') : t('memory.embedDetailUnknown')));
     if(d.moteur_detail) row('memory.embedDetailError', d.moteur_detail);
     if(d.moteur_verifie_ts) row('memory.embedDetailChecked', LaRuche.Utils.fmtTime(new Date(d.moteur_verifie_ts*1000)));
@@ -496,7 +496,7 @@ LaRuche.Memory = (function(){
     if(d.projections_total != null) row('memory.embedDetailProjections', (d.projections_vectorisees||0)+' / '+d.projections_total);
     if(d.debit_par_s) row('memory.embedDetailRate', d.debit_par_s.toFixed(2)+' /s');
     if(d.echecs_consecutifs) row('memory.embedDetailFailures', d.echecs_consecutifs);
-    row('memory.embedDetailIdentity', d.identite || '—');
+    row('memory.embedDetailIdentity', d.identite || '-');
     var html = rows.join('');
     if(d.erreurs && d.erreurs.length){
       html += '<div class="mem2-embed-errs"><div class="mem2-embed-errs-t">'+esc(t('memory.embedDetailRefusedList'))+'</div>';

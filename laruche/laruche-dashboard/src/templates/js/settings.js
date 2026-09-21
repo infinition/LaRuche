@@ -1676,7 +1676,7 @@ LaRuche.Settings = (function(){
    * downloading, incompatible, not found. */
   var _localModels = null;
   function fmtOctets(n){
-    if(n == null) return '—';
+    if(n == null) return '-';
     if(n < 1024) return n+' o';
     var u = ['Ko','Mo','Go','To'], i = -1;
     do { n /= 1024; i++; } while(n >= 1024 && i < u.length-1);
@@ -1967,7 +1967,7 @@ LaRuche.Settings = (function(){
     var input;
     if(type === 'select'){
       input = '<select class="form-select" data-ls="'+key+'" style="margin:0">'+
-        '<option value="">'+t('local.lsDefault', {v: defVal == null ? '—' : String(defVal)})+'</option>'+
+        '<option value="">'+t('local.lsDefault', {v: defVal == null ? '-' : String(defVal)})+'</option>'+
         opts.map(function(o){ return '<option value="'+esc(o)+'"'+(String(value) === o ? ' selected' : '')+'>'+esc(o)+'</option>'; }).join('')+'</select>';
     } else {
       input = '<input class="form-input" data-ls="'+key+'" type="'+(type === 'number' ? 'number' : 'text')+'" value="'+esc(value == null ? '' : String(value))+'" placeholder="'+esc(defVal == null ? '' : String(defVal))+'" style="margin:0" spellcheck="false">';
@@ -2225,7 +2225,7 @@ LaRuche.Settings = (function(){
       html += '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineBinary')+'</span><span class="settings-value" style="font-size:10px;word-break:break-all">'+esc(b.chemin)+'</span></div>'+
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineSource')+'</span><span class="settings-value">'+esc(prov)+'</span></div>'+
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineVersion')+'</span><span class="settings-value" style="font-size:10px">'+esc(b.version||'?')+esc(pinned)+'</span></div>'+
-        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineDevices')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc((b.peripheriques||[]).join(' · ')||'—')+(b.acceleration ? '' : ' · '+t('settings.localCpuOnly'))+'</span></div>'+
+        '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineDevices')+'</span><span class="settings-value" style="font-size:10px;text-align:right">'+esc((b.peripheriques||[]).join(' · ')||'-')+(b.acceleration ? '' : ' · '+t('settings.localCpuOnly'))+'</span></div>'+
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineEmbState')+'</span><span class="settings-value" id="localEngineEmbState">'+esc(localPhaseLabel(m.embeddings, m.ressources_embeddings))+'</span></div>'+
         '<div class="settings-row" style="padding:2px 0"><span class="settings-label">'+t('settings.localEngineChatState')+'</span><span class="settings-value" id="localEngineChatState">'+esc(localPhaseLabel(m.chat, m.ressources_chat))+'</span></div>'+
         '<div class="settings-row" style="padding:4px 0;flex-wrap:wrap"><span class="settings-label">'+t('settings.localIdleUnload')+'</span>'+
@@ -2242,7 +2242,7 @@ LaRuche.Settings = (function(){
   }
   function localPhaseLabel(e, res){
     var t = LaRuche.i18n.t;
-    if(!e) return '—';
+    if(!e) return '-';
     var lbl = {arrete:t('local.phaseStopped'), demarrage:t('local.phaseStarting'), chargement:t('local.phaseLoading'), pret:t('local.phaseReady'), arret:t('local.phaseStopping'), erreur:t('local.phaseError'), crash:t('local.phaseCrash')}[e.phase] || e.phase;
     if(e.phase === 'pret' && e.port) lbl += ' · 127.0.0.1:'+e.port;
     // Process alive and process busy are two facts: memory and CPU say the second.
@@ -2270,7 +2270,7 @@ LaRuche.Settings = (function(){
     if(!pre.hidden){ pre.hidden = true; return; }
     try {
       var d = await fetch('/api/local/moteur/'+role+'/journal').then(function(r){return r.json();});
-      pre.textContent = (d.lignes||[]).join('\n') || '—';
+      pre.textContent = (d.lignes||[]).join('\n') || '-';
       pre.hidden = false; pre.scrollTop = pre.scrollHeight;
     } catch(e) { pre.textContent = String(e); pre.hidden = false; }
   }
@@ -2292,7 +2292,7 @@ LaRuche.Settings = (function(){
     fetch('/api/memory/embeddings').then(function(r){return r.json();}).then(function(d){
       var el = document.getElementById('embStateLine'); if(!el) return;
       var t = LaRuche.i18n.t;
-      if(d.supporte === false){ el.textContent = '—'; return; }
+      if(d.supporte === false){ el.textContent = '-'; return; }
       var couv = t('memory.embedCoverage', {n:d.vectorises||0, total:d.eligibles||0, pct:d.couverture_pct||0});
       var moteur = d.moteur === 'pret' ? t('memory.embedDetailReady') : d.moteur === 'indisponible' ? t('memory.embedDetailDown') : t('memory.embedDetailUnknown');
       var phase = d.phase === 'en_cours' ? ' · '+t('memory.embedWorking') : d.phase === 'indisponible' ? ' · '+t('settings.embRetrying') : '';
