@@ -2955,8 +2955,15 @@ pub async fn executer_avec_bilan(
     }
 
     // Disk checkpoint: the notebook is saved on every pass: resume after a crash.
+    // The store is relative to the process working directory by default. A harness that
+    // runs missions inside a workspace the model can read must move it out, otherwise the
+    // notebook and its event stream land in that workspace and the model can read its own
+    // transcript, which changes its trajectory and contaminates the observation.
+    let racine_sessions = std::env::var("LARUCHE_SESSIONS_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::path::PathBuf::from("sessions"));
     let chemin_carnet = Some(
-        std::path::PathBuf::from("sessions")
+        racine_sessions
             .join("butinage")
             .join(format!("{}.carnet.json", uuid::Uuid::new_v4())),
     );

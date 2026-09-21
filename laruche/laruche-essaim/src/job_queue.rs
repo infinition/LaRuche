@@ -57,7 +57,10 @@ pub struct JobQueue {
 }
 impl JobQueue {
     pub fn new() -> Self {
-        Self::with_root(PathBuf::from("sessions/jobs"))
+        let racine = std::env::var("LARUCHE_SESSIONS_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from("sessions"));
+        Self::with_root(racine.join("jobs"))
     }
     pub fn with_root(root: PathBuf) -> Self {
         let mut jobs = HashMap::new();
