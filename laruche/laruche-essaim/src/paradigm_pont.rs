@@ -198,13 +198,31 @@ impl but::Fournisseur for FournisseurParadigm<'_> {
         let reponse = self.inner.repondre(messages, schemas).await?;
         let latence = debut.elapsed().as_millis() as u64;
         let usage = reponse.usage.map(|u| json!({"entree": u.entree, "sortie": u.sortie, "latency_ms": latence}));
-        // One provider response can contain zero, one or several tool calls.
-        // Account for it here so text-only completions and batched calls are exact.
+        // Une reponse est comptee des qu elle revient, qu elle porte du texte,
+        // un appel d outil ou plusieurs: c est le tour qui compte, pas ce qu il
+        // contient. Le fournisseur ne rapporte pas toujours son usage; on
+        // envoie alors la seule latence, qui est mesuree ici.
         let compte = usage.clone().unwrap_or_else(|| json!({"latency_ms": latence}));
-        let _ = self.client.post("/v1/laruche/model-response", json!({
-            "session": self.client.session,
-            "usage": compte,
-        })).await;
+        // Une panne de telemetrie ne doit pas casser une deliberation, mais
+        // elle ne doit pas non plus disparaitre: sans cette trace, le comptage
+        // cote Paradigm devenait faux en silence.
+        if self
+            .client
+            .post(
+                "/v1/laruche/model-response",
+                json!({
+                    "session": self.client.session,
+                    "usage": compte,
+                }),
+            )
+            .await
+            .is_none()
+        {
+            tracing::warn!(
+                session = %self.client.session,
+                "Paradigm: reponse non comptabilisee, le total sera sous-evalue"
+            );
+        }
         *self.client.suspens.lock().unwrap() = Some(Suspens { source: "deliberative", usage });
         Ok(reponse)
     }
