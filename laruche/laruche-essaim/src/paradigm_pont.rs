@@ -95,6 +95,8 @@ impl ParadigmClient {
                     "role": serde_json::to_value(m.role).unwrap_or(Value::Null),
                     "contenu": contenu,
                     "outil": m.outil,
+                    "interne": m.interne,
+                    "contenu_tronque": m.contenu.len() > 2000,
                 })
             })
             .collect()
