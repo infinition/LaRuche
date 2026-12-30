@@ -84,6 +84,8 @@ pub(crate) fn build_router(state: Arc<AppState>) -> Router {
         .route("/addons-runtime/v1.js", get(web::app_sdk_js))
         .route("/lang/:file", get(web::lang_file))
         .route("/api/status", get(swarm_api::get_status))
+        .route("/api/paradigm/config", get(paradigm_api::read_config).post(paradigm_api::configure))
+        .route("/api/paradigm/:resource", get(paradigm_api::read))
         .route(
             "/api/blueprints",
             get(blueprints_api::get_blueprints).post(blueprints_api::api_create_blueprint),
@@ -441,6 +443,11 @@ pub(crate) fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/auth/codex/status", get(profiles_api::api_codex_status))
         .route("/api/auth/codex/start", post(profiles_api::api_codex_start))
         .route("/api/auth/codex/logout", post(profiles_api::api_codex_logout))
+        .route("/api/auth/codex/refresh", post(profiles_api::api_codex_refresh))
+        .route("/api/auth/xai/status", get(profiles_api::api_xai_status))
+        .route("/api/auth/xai/start", post(profiles_api::api_xai_start))
+        .route("/api/auth/xai/logout", post(profiles_api::api_xai_logout))
+        .route("/api/auth/xai/refresh", post(profiles_api::api_xai_refresh))
         .route("/api/channels/start", post(channels_api::api_start_channel))
         .route("/api/channels/stop", post(channels_api::api_stop_channel))
         .route("/api/channels/status", get(channels_api::api_channels_status))

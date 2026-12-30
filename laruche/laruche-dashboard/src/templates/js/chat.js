@@ -543,6 +543,11 @@ LaRuche.Chat = (function(){
     // Load sessions
     loadSessions();
     toggleReasoning(localStorage.getItem('laruche_show_reasoning') !== '0');
+    window.addEventListener('storage', function(e){
+      if(e.key==='laruche_show_reasoning'){
+        toggleReasoning(e.newValue !== '0', false);
+      }
+    });
     noThinkEnabled = localStorage.getItem('laruche_no_think') === '1';
     var noThink = document.getElementById('noThinkToggle');
     var noThinkWrap = document.getElementById('noThinkWrap');
@@ -1151,13 +1156,16 @@ LaRuche.Chat = (function(){
 
   function useSuggestion(el) { var text=el.textContent; document.getElementById('userInput').value=text; sendMessage(text); }
 
-  function toggleReasoning(enabled) {
+  function toggleReasoning(enabled, notify) {
     localStorage.setItem('laruche_show_reasoning', enabled ? '1' : '0');
     document.body.classList.toggle('hide-reasoning', !enabled);
     var button=document.getElementById('showReasoningToggle');
     if(button){
       button.classList.toggle('active', !!enabled);
       button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    }
+    if(notify && window.LaRuche && LaRuche.Toast){
+      LaRuche.Toast.show(LaRuche.i18n.t(enabled ? 'chat.reasoningShown' : 'chat.reasoningHidden'), 'ok');
     }
     scrollToBottom();
   }
@@ -1609,6 +1617,7 @@ LaRuche.Chat = (function(){
       _lastReasoningText = raison;
       finalizeMessage(currentAssistantMsg,'');
       currentAssistantRow.classList.add('assistant-intermediate');
+      currentAssistantRow.dataset.reasoning='true';
       // Remove thinking activities from the status accumulator (avoid the duplicate)
       if(_statusAcc && _statusAcc.isConnected){
         var steps=_statusAcc.querySelector('.cc-status-steps');

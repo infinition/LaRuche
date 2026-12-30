@@ -34,8 +34,9 @@ same node can run alone on a server, and the lightweight desktop client can disc
 and use another hive on the local network.
 
 The core works with llama.cpp, Ollama, LM Studio, vLLM, OpenAI-compatible endpoints,
-Anthropic and Codex authentication. Local models are the default use case, but cloud
-providers remain available when wanted.
+Anthropic and Codex authentication. On macOS 26 and newer it can also ask the model the
+system already carries, with nothing to download and nothing to start. Local models are
+the default use case, but cloud providers remain available when wanted.
 
 The interface, memory, sessions, skills and configuration stay on your machine. The web
 assets are bundled, the node binds to loopback by default, and the default memory is a

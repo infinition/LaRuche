@@ -293,6 +293,7 @@ pub(crate) async fn api_onboarding(State(state): State<Arc<AppState>>) -> Json<s
         ),
         "anthropic" => ("Anthropic".into(), None, String::new()),
         "codex" => ("ChatGPT Codex".into(), None, String::new()),
+        "xai" => ("SuperGrok (xAI)".into(), None, String::new()),
         // The shipped engine has no address to probe: it is "reachable" when a
         // llama-server binary exists and the chosen file is in the folder.
         "laruche_local" => ("LaRuche local".into(), None, String::new()),

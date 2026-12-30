@@ -48,6 +48,8 @@ const APP_JS: &str = concat!(
     "\n",
     include_str!("../../laruche-dashboard/src/templates/js/settings.js"),
     "\n",
+    include_str!("../../laruche-dashboard/src/templates/js/paradigm.js"),
+    "\n",
     include_str!("../../laruche-dashboard/src/templates/js/automations.js"),
     "\n",
     include_str!("../../laruche-dashboard/src/templates/js/capabilities.js"),
@@ -70,6 +72,8 @@ const APP_JS: &str = concat!(
     // After settings.js and chat.js: the welcome modal calls into both
     // (Settings.ouvrirSection, Chat.sendMessage) as soon as it is opened.
     include_str!("../../laruche-dashboard/src/templates/js/accueil.js"),
+    "\n",
+    include_str!("../../laruche-dashboard/src/templates/js/compagnon.js"),
     "\n",
     include_str!("../../laruche-dashboard/src/templates/js/boot.js"),
 );

@@ -9,6 +9,7 @@ around those constraints instead of pretending they do not exist.
 | Provider | Notes |
 |---|---|
 | **LaRuche local** (built-in llama.cpp) | No terminal, no address, no key: LaRuche starts and stops the engine itself for the GGUF files in its models folder. See below. |
+| **Apple, on this Mac** (macOS 26 and newer) | Nothing to download at all: the model belongs to the system. No address, no key. See below. |
 | llama.cpp (server mode, external) | A `llama-server` you run yourself. OpenAI-compatible endpoint. |
 | Ollama | Works out of the box, also usable for embeddings. |
 | Any OpenAI-compatible API | LM Studio, vLLM, TGI, OpenRouter, DeepSeek, etc. |
@@ -19,6 +20,37 @@ define several and assign a different model per channel: a big cloud model for d
 missions, a small local one for Telegram quick replies, for example. Adding the built-in
 engine changes nothing for an existing Ollama or external setup: it is one more provider
 in the list, never a replacement chosen for you.
+
+## Apple, on this Mac
+
+On macOS 26 and newer, LaRuche can ask the model the system already carries, through the
+framework Apple publishes for applications. The profile is created for you on a Mac, once,
+and never re-imposed: delete it and it stays deleted.
+
+Nothing is downloaded, nothing has to be started, no port is opened and no disk space is
+used. The model belongs to the system and is shared with every application that asks for
+it, so choosing it costs no memory that was not already spent. At rest the system takes
+that memory back and returns it when a question arrives.
+
+Three limits decide whether it suits a given job.
+
+Its context is 8192 tokens, input and output together. For an agent loop that budget
+covers the instructions, the tool descriptions, the history and the answer at once, so
+long missions get trimmed. Short, bounded work fits comfortably: summarising, classifying,
+compaction, a quick reply.
+
+It writes text only. Its tools therefore travel in the system prompt, on the same text
+rail the built-in engine uses, and never as the native `tools` array. Giving it both would
+hand the model two contradictory conventions.
+
+It reads text only. A mission carrying an image gets the same answer as a model without a
+vision projector: the turn is replayed without the image rather than failing.
+
+Embeddings stay on the engine LaRuche carries, because Apple exposes none.
+
+If the model cannot answer, **Settings > Models & Providers** says which of three things is
+in the way: Apple Intelligence turned off in System Settings, a Mac that cannot run it, or
+a model still downloading.
 
 ## The built-in engine (LaRuche local)
 

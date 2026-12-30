@@ -42,13 +42,17 @@ pub struct ParadigmClient {
 }
 
 impl ParadigmClient {
-    /// `LARUCHE_PARADIGM_URL` unset or empty means the bridge is disabled.
+    /// The local service is discovered by default. An explicitly empty URL disables it.
+    pub fn service_url() -> Option<String> {
+        let base = std::env::var("LARUCHE_PARADIGM_URL")
+            .unwrap_or_else(|_| "http://127.0.0.1:8765".to_string());
+        let base = base.trim().trim_end_matches('/');
+        if base.is_empty() { return None; }
+        Some(base.to_string())
+    }
+
     pub fn depuis_env(session: impl Into<String>, workspace: Option<String>) -> Option<Self> {
-        let base = std::env::var("LARUCHE_PARADIGM_URL").ok()?;
-        let base = base.trim().trim_end_matches('/').to_string();
-        if base.is_empty() {
-            return None;
-        }
+        let base = Self::service_url()?;
         let mut client = Self::nouveau(base, session);
         client.workspace = workspace;
         Some(client)

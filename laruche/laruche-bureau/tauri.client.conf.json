@@ -1,12 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LaRuche Client",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "identifier": "app.laruche.client",
   "build": {
     "frontendDist": "web"
   },
   "app": {
+    "macOSPrivateApi": true,
     "withGlobalTauri": false,
     "windows": [],
     "security": {

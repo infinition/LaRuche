@@ -41,7 +41,13 @@ fn apple_model() {
             "-module-name",
             "LaRucheApple",
             "-target",
-            &format!("{arch}-apple-macosx11.0"),
+            // macOS 26, la version ou ce code peut s executer: viser plus bas
+            // tirait les bequilles de retrocompatibilite de la concurrence
+            // Swift, et le runtime mourait en cherchant `Optional<TaskPriority>`
+            // dans des metadonnees que ces bequilles ne fournissaient pas a
+            // travers la chaine de dependances. Tout le fichier est garde par
+            // `#available(macOS 26)`, rien ne s execute avant.
+            &format!("{arch}-apple-macosx26.0"),
             "-sdk",
         ])
         .arg(&sdk)
@@ -61,7 +67,12 @@ fn apple_model() {
         }
     }
     println!("cargo:rustc-link-search=native={}", out.display());
-    println!("cargo:rustc-link-lib=static=laruche_apple");
+    // `+whole-archive`, et pas un lien ordinaire: le runtime Swift resout ses
+    // types depuis des noms encodes, en lisant des sections de metadonnees que
+    // l editeur de liens elague quand rien ne les reference directement. A
+    // travers la chaine de dependances jusqu au binaire, elles disparaissaient,
+    // et le premier appel mourait sur un `fatalError` de resolution.
+    println!("cargo:rustc-link-lib=static:+whole-archive=laruche_apple");
     // Targeting an older macOS pulls in the shims that carry newer Swift
     // features back; they live in the toolchain, not in the system.
     if let Some(shims) = toolchain_swift() {

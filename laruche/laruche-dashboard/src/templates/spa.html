@@ -2,7 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LaRuche">
@@ -17,6 +18,7 @@
 <script src="/vendor/purify.min.js"></script>
 <script src="/vendor/highlight.min.js"></script>
 <link rel="stylesheet" href="/app.css">
+<script>if(location.search.indexOf('compagnon=1')!==-1){document.documentElement.classList.add('mode-compagnon');}</script>
 </head>
 <body>
 
@@ -214,7 +216,7 @@
                    <option value="" data-i18n="shell.autoFirstDetected">Auto (first detected)</option>
                  </select>
                </div>
-               <button type="button" class="ctrl-icon-btn toggleable active" id="showReasoningToggle" aria-pressed="true" data-i18n-title="chat.showReasoning" title="Show reasoning" onclick="LaRuche.Chat.toggleReasoning(this.getAttribute('aria-pressed')!=='true')">
+               <button type="button" class="ctrl-icon-btn toggleable active" id="showReasoningToggle" aria-pressed="true" data-i18n-title="chat.showReasoning" title="Show reasoning" onclick="LaRuche.Chat.toggleReasoning(this.getAttribute('aria-pressed')!=='true', true)">
                  <span class="icon" aria-hidden="true">💭</span>
                  <span class="sr-only" data-i18n="chat.showReasoning">Show reasoning</span>
                </button>
@@ -843,4 +845,3 @@
 
 </body>
 </html>
-

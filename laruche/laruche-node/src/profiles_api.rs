@@ -166,6 +166,7 @@ pub(crate) async fn api_upsert_profile(
         .unwrap_or_else(|| match provider.as_str() {
             "anthropic" => 200000,
             "codex" => 128000,
+            "xai" => 128000,
             "openai" => 128000,
             _ => 32768,
         });
@@ -302,23 +303,103 @@ fn codex_set_status(f: impl FnOnce(&mut CodexLoginStatus)) {
     }
 }
 
-/// Models supported by Codex with a ChatGPT account (subscription).
-/// Keep this independent of the public API catalog: ChatGPT subscription access is
-/// entitlement-based and accepts the general GPT-5.6 model variants on this backend.
-const CODEX_CHATGPT_MODELS: &[&str] = &["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"];
+/// Fallback list if ChatGPT Codex model discovery is unreachable on first setup.
+/// Live discovery from `GET /backend-api/codex/models` supersedes this list automatically.
+const CODEX_CHATGPT_FALLBACK_MODELS: &[&str] = &[
+    "gpt-6.1-terra",
+    "gpt-6.1-sol",
+    "gpt-6-astra",
+    "gpt-6-sol",
+    "gpt-6-luna",
+    "gpt-5.6-luna",
+];
+
+/// Cache TTL for dynamically discovered OAuth provider catalogs (Codex / SuperGrok).
+const OAUTH_MODELS_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+
+fn codex_models_cache() -> &'static std::sync::Mutex<Option<(std::time::Instant, Vec<String>)>> {
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<Option<(std::time::Instant, Vec<String>)>>,
+    > = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+fn clear_codex_models_cache() {
+    if let Ok(mut g) = codex_models_cache().lock() {
+        *g = None;
+    }
+}
+
+async fn discover_codex_models_cached(force_refresh: bool) -> Option<Vec<String>> {
+    if !force_refresh {
+        if let Ok(g) = codex_models_cache().lock() {
+            if let Some((at, models)) = g.as_ref() {
+                if at.elapsed() < OAUTH_MODELS_CACHE_TTL && !models.is_empty() {
+                    return Some(models.clone());
+                }
+            }
+        }
+    }
+    let token = match laruche_essaim::codex_auth::resolve_codex_access_token().await {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::warn!(error = %e, "Codex model discovery skipped (token unavailable)");
+            return None;
+        }
+    };
+    match laruche_essaim::codex_auth::discover_codex_models(
+        laruche_essaim::codex_auth::DEFAULT_CODEX_BASE_URL,
+        &token,
+    )
+    .await
+    {
+        Ok(models) if !models.is_empty() => {
+            if let Ok(mut g) = codex_models_cache().lock() {
+                *g = Some((std::time::Instant::now(), models.clone()));
+            }
+            tracing::info!(count = models.len(), "Discovered ChatGPT Codex models");
+            Some(models)
+        }
+        Ok(_) => {
+            tracing::warn!("Codex model discovery returned an empty list");
+            None
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "Codex model discovery failed");
+            None
+        }
+    }
+}
 
 /// Auto-creates (or updates) the "codex" provider profile (ChatGPT subscription).
-pub(crate) async fn ensure_codex_profile(state: &Arc<AppState>) {
+/// Queries the live ChatGPT Codex catalog (cached 10 min unless `force_refresh` is true)
+/// so newly released models appear automatically without hardcoding.
+pub(crate) async fn ensure_codex_profile(
+    state: &Arc<AppState>,
+    force_refresh: bool,
+) -> Vec<String> {
     let id = "codex-chatgpt";
-    let models: Vec<String> = CODEX_CHATGPT_MODELS.iter().map(|s| s.to_string()).collect();
+    let discovered = discover_codex_models_cached(force_refresh).await;
     let mut cfg = state.profiles.write().await;
+    let effective_models: Vec<String> = match discovered {
+        Some(live) => live,
+        None => cfg
+            .profiles
+            .get(id)
+            .filter(|p| !p.models.is_empty())
+            .map(|p| p.models.clone())
+            .unwrap_or_else(|| {
+                CODEX_CHATGPT_FALLBACK_MODELS
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect()
+            }),
+    };
     match cfg.profiles.get_mut(id) {
         Some(p) => {
-            // Existing profile: refresh the model list + base URL
-            // (fixes a profile created with old unsupported models).
             p.provider = "codex".to_string();
             p.base_url = laruche_essaim::codex_auth::DEFAULT_CODEX_BASE_URL.to_string();
-            p.models = models.clone();
+            p.models = effective_models.clone();
         }
         None => {
             cfg.profiles.insert(
@@ -328,30 +409,30 @@ pub(crate) async fn ensure_codex_profile(state: &Arc<AppState>) {
                     name: "ChatGPT Codex".to_string(),
                     base_url: laruche_essaim::codex_auth::DEFAULT_CODEX_BASE_URL.to_string(),
                     api_key: String::new(),
-                    models,
-                    visibilite: Default::default(), allowed_peers: Vec::new(),
+                    models: effective_models.clone(),
+                    visibilite: Default::default(),
+                    allowed_peers: Vec::new(),
                     max_context_length: 128000,
                     modele_faible: false,
                 },
             );
         }
     }
-    // A profile refresh used to leave the global active selection on an old model
-    // (`gpt-5.4-mini`), even though that model had just disappeared from the picker.
-    // Land on the flagship current option when the active Codex model is no longer
-    // part of the supported subscription list.
     let codex_is_active = cfg.active_model.profile_id == id;
     if codex_is_active
-        && !CODEX_CHATGPT_MODELS.contains(&cfg.active_model.model.as_str())
+        && !effective_models.is_empty()
+        && !effective_models
+            .iter()
+            .any(|m| m == &cfg.active_model.model)
     {
-        cfg.active_model.model = CODEX_CHATGPT_MODELS[0].to_string();
+        cfg.active_model.model = effective_models[0].clone();
     }
     let _ = profiles::save_profiles(&state.profiles_path, &cfg);
     drop(cfg);
     if codex_is_active {
-        // Keep the legacy Essaim runtime view aligned with the profile source of truth.
         sync_essaim_from_profiles(state).await;
     }
+    effective_models
 }
 
 /// GET /api/auth/codex/status: ChatGPT Codex connection state.
@@ -365,25 +446,36 @@ pub(crate) async fn api_codex_status(
         .lock()
         .map(|s| s.clone())
         .unwrap_or_default();
-    // An in-progress (pending) or errored login takes priority over the stored state.
     if live.phase == "pending" || live.phase == "error" {
         return Ok(Json(serde_json::to_value(&live).unwrap_or_default()));
     }
-    // Otherwise, reflect the persisted tokens.
     match laruche_essaim::codex_auth::read_codex_tokens() {
         Some(t) => {
-            // A connected account must always have the matching provider card. This also
-            // refreshes model IDs after upgrades without forcing a logout/login cycle.
-            ensure_codex_profile(&state).await;
+            let models = ensure_codex_profile(&state, false).await;
             let acct = laruche_essaim::codex_auth::account_id_from_token(&t.access_token);
             Ok(Json(serde_json::json!({
                 "phase": "connected",
                 "account_id": acct,
                 "expiring": laruche_essaim::codex_auth::access_token_is_expiring(&t.access_token, 60),
+                "models_count": models.len(),
             })))
         }
         None => Ok(Json(serde_json::json!({"phase": "idle"}))),
     }
+}
+
+/// POST /api/auth/codex/refresh: forces immediate refresh of the ChatGPT Codex model list.
+pub(crate) async fn api_codex_refresh(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    auth_user::extract_user_from_headers(&headers, &state.cookie_secret)
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let models = ensure_codex_profile(&state, true).await;
+    Ok(Json(serde_json::json!({
+        "status": "ok",
+        "models": models,
+    })))
 }
 
 /// POST /api/auth/codex/start: starts the device code flow, returns URL + code.
@@ -419,7 +511,7 @@ pub(crate) async fn api_codex_start(
             Ok(tokens) => {
                 let _ = laruche_essaim::codex_auth::save_codex_tokens(&tokens);
                 let acct = laruche_essaim::codex_auth::account_id_from_token(&tokens.access_token);
-                ensure_codex_profile(&state_bg).await;
+                ensure_codex_profile(&state_bg, true).await;
                 codex_set_status(|s| {
                     s.phase = "connected".into();
                     s.account_id = acct;
@@ -435,7 +527,6 @@ pub(crate) async fn api_codex_start(
         }
     });
 
-    // Briefly wait for the 1st request to return the code to display.
     match tokio::time::timeout(std::time::Duration::from_secs(25), rx).await {
         Ok(Ok((url, code))) => Ok(Json(serde_json::json!({
             "phase": "pending",
@@ -468,12 +559,288 @@ pub(crate) async fn api_codex_logout(
     auth_user::extract_user_from_headers(&headers, &state.cookie_secret)
         .ok_or(StatusCode::UNAUTHORIZED)?;
     let _ = laruche_essaim::codex_auth::clear_codex_tokens();
+    clear_codex_models_cache();
     codex_set_status(|s| *s = CodexLoginStatus::default());
+    Ok(Json(serde_json::json!({"phase": "idle"})))
+}
+
+// ─── SuperGrok (xAI OAuth subscription) for the web UI ──────────────────────
+
+#[derive(Clone, Serialize, Default)]
+struct XaiLoginStatus {
+    phase: String, // idle | pending | connected | error
+    verification_url: String,
+    user_code: String,
+    message: String,
+    account: Option<String>,
+}
+
+fn xai_login_cell() -> &'static std::sync::Mutex<XaiLoginStatus> {
+    static CELL: std::sync::OnceLock<std::sync::Mutex<XaiLoginStatus>> =
+        std::sync::OnceLock::new();
+    CELL.get_or_init(|| std::sync::Mutex::new(XaiLoginStatus::default()))
+}
+
+fn xai_set_status(f: impl FnOnce(&mut XaiLoginStatus)) {
+    if let Ok(mut s) = xai_login_cell().lock() {
+        f(&mut s);
+    }
+}
+
+/// Fallback list if `GET https://api.x.ai/v1/models` is unreachable on first setup.
+const XAI_SUPERGROK_FALLBACK_MODELS: &[&str] = &["grok-4", "grok-4-fast", "grok-3", "grok-3-mini"];
+
+fn xai_models_cache() -> &'static std::sync::Mutex<Option<(std::time::Instant, Vec<String>)>> {
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<Option<(std::time::Instant, Vec<String>)>>,
+    > = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+fn clear_xai_models_cache() {
+    if let Ok(mut g) = xai_models_cache().lock() {
+        *g = None;
+    }
+}
+
+async fn discover_xai_models_cached(force_refresh: bool) -> Option<Vec<String>> {
+    if !force_refresh {
+        if let Ok(g) = xai_models_cache().lock() {
+            if let Some((at, models)) = g.as_ref() {
+                if at.elapsed() < OAUTH_MODELS_CACHE_TTL && !models.is_empty() {
+                    return Some(models.clone());
+                }
+            }
+        }
+    }
+    let token = match laruche_essaim::xai_auth::resolve_xai_access_token().await {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::warn!(error = %e, "SuperGrok model discovery skipped (token unavailable)");
+            return None;
+        }
+    };
+    match laruche_essaim::xai_auth::discover_xai_models(
+        laruche_essaim::xai_auth::DEFAULT_XAI_BASE_URL,
+        &token,
+    )
+    .await
+    {
+        Ok(models) if !models.is_empty() => {
+            if let Ok(mut g) = xai_models_cache().lock() {
+                *g = Some((std::time::Instant::now(), models.clone()));
+            }
+            tracing::info!(count = models.len(), "Discovered SuperGrok (xAI) models");
+            Some(models)
+        }
+        Ok(_) => {
+            tracing::warn!("SuperGrok model discovery returned an empty list");
+            None
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "SuperGrok model discovery failed");
+            None
+        }
+    }
+}
+
+/// Auto-creates (or updates) the "xai-supergrok" provider profile with live models.
+pub(crate) async fn ensure_xai_profile(state: &Arc<AppState>, force_refresh: bool) -> Vec<String> {
+    let id = "xai-supergrok";
+    let discovered = discover_xai_models_cached(force_refresh).await;
+    let mut cfg = state.profiles.write().await;
+    let effective_models: Vec<String> = match discovered {
+        Some(live) => live,
+        None => cfg
+            .profiles
+            .get(id)
+            .filter(|p| !p.models.is_empty())
+            .map(|p| p.models.clone())
+            .unwrap_or_else(|| {
+                XAI_SUPERGROK_FALLBACK_MODELS
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect()
+            }),
+    };
+    match cfg.profiles.get_mut(id) {
+        Some(p) => {
+            p.provider = "xai".to_string();
+            p.base_url = laruche_essaim::xai_auth::DEFAULT_XAI_BASE_URL.to_string();
+            p.models = effective_models.clone();
+        }
+        None => {
+            cfg.profiles.insert(
+                id.to_string(),
+                profiles::ProviderProfile {
+                    provider: "xai".to_string(),
+                    name: "SuperGrok (xAI)".to_string(),
+                    base_url: laruche_essaim::xai_auth::DEFAULT_XAI_BASE_URL.to_string(),
+                    api_key: String::new(),
+                    models: effective_models.clone(),
+                    visibilite: Default::default(),
+                    allowed_peers: Vec::new(),
+                    max_context_length: 128000,
+                    modele_faible: false,
+                },
+            );
+        }
+    }
+    let xai_is_active = cfg.active_model.profile_id == id;
+    if xai_is_active
+        && !effective_models.is_empty()
+        && !effective_models
+            .iter()
+            .any(|m| m == &cfg.active_model.model)
+    {
+        cfg.active_model.model = effective_models[0].clone();
+    }
+    let _ = profiles::save_profiles(&state.profiles_path, &cfg);
+    drop(cfg);
+    if xai_is_active {
+        sync_essaim_from_profiles(state).await;
+    }
+    effective_models
+}
+
+/// GET /api/auth/xai/status: SuperGrok (xAI) OAuth connection state.
+pub(crate) async fn api_xai_status(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    auth_user::extract_user_from_headers(&headers, &state.cookie_secret)
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let live = xai_login_cell()
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_default();
+    if live.phase == "pending" || live.phase == "error" {
+        return Ok(Json(serde_json::to_value(&live).unwrap_or_default()));
+    }
+    match laruche_essaim::xai_auth::read_xai_tokens() {
+        Some(t) => {
+            let models = ensure_xai_profile(&state, false).await;
+            let acct = laruche_essaim::xai_auth::account_label_from_tokens(&t);
+            Ok(Json(serde_json::json!({
+                "phase": "connected",
+                "account": acct,
+                "expiring": laruche_essaim::xai_auth::access_token_is_expiring(&t, 60),
+                "models_count": models.len(),
+            })))
+        }
+        None => Ok(Json(serde_json::json!({"phase": "idle"}))),
+    }
+}
+
+/// POST /api/auth/xai/refresh: forces immediate refresh of the SuperGrok model list.
+pub(crate) async fn api_xai_refresh(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    auth_user::extract_user_from_headers(&headers, &state.cookie_secret)
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let models = ensure_xai_profile(&state, true).await;
+    Ok(Json(serde_json::json!({
+        "status": "ok",
+        "models": models,
+    })))
+}
+
+/// POST /api/auth/xai/start: starts the xAI device code flow, returns URL + code.
+pub(crate) async fn api_xai_start(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    auth_user::extract_user_from_headers(&headers, &state.cookie_secret)
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    xai_set_status(|s| {
+        *s = XaiLoginStatus {
+            phase: "pending".into(),
+            message: "Initializing...".into(),
+            ..Default::default()
+        };
+    });
+
+    let (tx, rx) = tokio::sync::oneshot::channel::<(String, String)>();
+    let state_bg = state.clone();
+    tokio::spawn(async move {
+        let res = laruche_essaim::xai_auth::device_code_login(move |url, code| {
+            xai_set_status(|s| {
+                s.phase = "pending".into();
+                s.verification_url = url.to_string();
+                s.user_code = code.to_string();
+                s.message = "Waiting for sign-in in the browser...".into();
+            });
+            let _ = tx.send((url.to_string(), code.to_string()));
+        })
+        .await;
+        match res {
+            Ok(tokens) => {
+                let _ = laruche_essaim::xai_auth::save_xai_tokens(&tokens);
+                let acct = laruche_essaim::xai_auth::account_label_from_tokens(&tokens);
+                ensure_xai_profile(&state_bg, true).await;
+                xai_set_status(|s| {
+                    s.phase = "connected".into();
+                    s.account = acct;
+                    s.message = "Connected!".into();
+                });
+            }
+            Err(e) => {
+                xai_set_status(|s| {
+                    s.phase = "error".into();
+                    s.message = format!("{e}");
+                });
+            }
+        }
+    });
+
+    match tokio::time::timeout(std::time::Duration::from_secs(25), rx).await {
+        Ok(Ok((url, code))) => Ok(Json(serde_json::json!({
+            "phase": "pending",
+            "verification_url": url,
+            "user_code": code,
+        }))),
+        _ => {
+            let live = xai_login_cell()
+                .lock()
+                .map(|s| s.clone())
+                .unwrap_or_default();
+            let msg = if live.message.is_empty() {
+                "Could not obtain the code, please retry.".to_string()
+            } else {
+                live.message
+            };
+            Ok(Json(serde_json::json!({
+                "phase": if live.phase == "error" { "error" } else { "pending" },
+                "message": msg,
+            })))
+        }
+    }
+}
+
+/// POST /api/auth/xai/logout: deletes the stored SuperGrok tokens.
+pub(crate) async fn api_xai_logout(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    auth_user::extract_user_from_headers(&headers, &state.cookie_secret)
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let _ = laruche_essaim::xai_auth::clear_xai_tokens();
+    clear_xai_models_cache();
+    xai_set_status(|s| *s = XaiLoginStatus::default());
     Ok(Json(serde_json::json!({"phase": "idle"})))
 }
 
 /// GET /api/profiles/models: unified model list across all profiles.
 pub(crate) async fn api_get_unified_models(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    // Refresh connected OAuth catalogs (respecting the 10-minute cache TTL).
+    if laruche_essaim::codex_auth::read_codex_tokens().is_some() {
+        ensure_codex_profile(&state, false).await;
+    }
+    if laruche_essaim::xai_auth::read_xai_tokens().is_some() {
+        ensure_xai_profile(&state, false).await;
+    }
     // Refresh Ollama models before returning
     let mut cfg = state.profiles.write().await;
     profiles::refresh_ollama_profiles(&mut cfg).await;

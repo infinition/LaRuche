@@ -32,12 +32,16 @@ jobs:
             label: windows-x86_64
             archive: zip
             moteur: windows-x86_64
-          - os: macos-latest
+          # macos-26, pas macos-latest: seul ce SDK porte FoundationModels, et
+          # `latest` change d image sans prevenir. Sur une image plus ancienne
+          # le pont ne se compile pas et la build reussit quand meme, en
+          # perdant le moteur Apple: la verification plus bas le refuse.
+          - os: macos-26
             target: aarch64-apple-darwin
             label: macos-arm64
             archive: tar.gz
             moteur: macos-aarch64
-          - os: macos-latest
+          - os: macos-26
             target: x86_64-apple-darwin
             label: macos-x86_64
             archive: tar.gz
@@ -72,6 +76,18 @@ jobs:
 
       - name: Build
         run: cargo build --release --target ${{ matrix.target }} -p laruche-node -p laruche-cli -p laruche-bureau
+
+      # Le moteur d Apple n existe que si le pont Swift a ete compile. Une
+      # image sans le SDK produirait un noeud sans lui, sans que rien n echoue.
+      - name: Apple engine compiled in
+        if: runner.os == 'macOS'
+        run: |
+          set -e
+          if ! otool -L "target/${{ matrix.target }}/release/laruche-node" | grep -q FoundationModels; then
+            echo "Apple engine missing from the node"
+            exit 1
+          fi
+          echo "Apple engine present"
 
       # Le moteur llama.cpp livre avec l'application: release epinglee et sha256
       # verifies (scripts/moteurs/llama.cpp.lock), seulement llama-server et ses

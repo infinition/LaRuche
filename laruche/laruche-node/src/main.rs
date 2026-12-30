@@ -62,6 +62,7 @@ mod router;
 mod secrets_vault;
 mod sessions_api;
 mod settings_api;
+mod paradigm_api;
 mod skills_api;
 mod slack_api;
 mod state;
@@ -1859,14 +1860,16 @@ async fn main() -> Result<()> {
         // Pas de tray, pas de canal, pas de branche: il n'y a plus rien qui
         // puisse se fermer tout seul.
         #[cfg(windows)]
-        let tray_shutdown_rx = {
+        let tray_shutdown_rx = if std::env::var("LARUCHE_NO_TRAY").is_ok_and(|v| v != "0" && !v.is_empty()) {
+            None
+        } else {
             let (tray_shutdown_tx, rx) = tokio::sync::oneshot::channel::<()>();
             // Spawn systray on a dedicated OS thread (requires win32 message pump)
             let tray_port = config.api_port;
             std::thread::spawn(move || {
                 systray::run_systray(tray_port, tray_shutdown_tx);
             });
-            rx
+            Some(rx)
         };
 
         // Spawn HTTP server
@@ -1882,7 +1885,12 @@ async fn main() -> Result<()> {
             _ = tokio::signal::ctrl_c() => {
                 info!("Ctrl+C received: shutting down...");
             }
-            _ = tray_shutdown_rx => {
+            _ = async {
+                match tray_shutdown_rx {
+                    Some(rx) => { let _ = rx.await; }
+                    None => std::future::pending::<()>().await,
+                }
+            } => {
                 info!("Quit from system tray: shutting down...");
             }
         }

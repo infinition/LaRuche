@@ -1,12 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LaRuche",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "identifier": "app.laruche.bureau",
   "build": {
     "frontendDist": "web"
   },
   "app": {
+    "macOSPrivateApi": true,
     "withGlobalTauri": false,
     "windows": [],
     "security": {
@@ -23,7 +24,7 @@
       "icons/icon.ico",
       "icons/icon.png"
     ],
-    "resources": ["bin/*"],
+    "resources": ["bin/**/*"],
     "shortDescription": "LaRuche",
     "longDescription": "LaRuche - votre ruche d'IA personnelle, entierement locale.",
     "windows": {

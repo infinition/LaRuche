@@ -51,6 +51,13 @@ LaRuche.i18n.add({
   'settings.codexInit':          {fr:'Initialisation…', en:'Initializing…'},
   'settings.codexNetwork':       {fr:'réseau',           en:'network'},
   'settings.codexLogoutConfirm': {fr:'Déconnecter ChatGPT Codex ?', en:'Disconnect ChatGPT Codex?'},
+  'settings.codexRefreshModels': {fr:'Actualiser les modèles', en:'Refresh models'},
+  'settings.codexRefreshing':    {fr:'Actualisation...', en:'Refreshing...'},
+  'settings.codexRefreshed':     {fr:'{n} modèles détectés', en:'{n} models detected'},
+  'settings.xaiSubscription':    {fr:'- abonnement (OAuth, sans clé API)', en:'- subscription (OAuth, no API key)'},
+  'settings.xaiUseSubscription': {fr:'Utilisez votre abonnement SuperGrok (xAI) via OAuth au lieu d\'une clé API.', en:'Use your SuperGrok (xAI) subscription via OAuth instead of an API key.'},
+  'settings.xaiSignIn':          {fr:'Se connecter avec xAI / SuperGrok', en:'Sign in with xAI / SuperGrok'},
+  'settings.xaiLogoutConfirm':   {fr:'Déconnecter SuperGrok (xAI) ?', en:'Disconnect SuperGrok (xAI)?'},
   'settings.sharedReadOnly':     {fr:'🐝 partagé par un pair · lecture seule', en:'🐝 shared by a peer · read-only'},
   'settings.removeFromList':     {fr:'Retirer de ma liste', en:'Remove from my list'},
   'settings.credPool':           {fr:'Pool de Credentials', en:'Credential Pool'},
@@ -731,6 +738,7 @@ LaRuche.Settings = (function(){
     { id:'network',      i18n:'settings.navNetwork',      icon:_ic('<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>') },
     { id:'capabilities', i18n:'settings.navCapabilities', icon:_ic('<path d="M19.4 13a2.4 2.4 0 0 1 0-4.8h.6V6a2 2 0 0 0-2-2h-2.2v-.6a2.4 2.4 0 0 0-4.8 0V4H8a2 2 0 0 0-2 2v2.2H5.4a2.4 2.4 0 0 0 0 4.8H6V17a2 2 0 0 0 2 2h2.2v.6a2.4 2.4 0 0 0 4.8 0V19H18a2 2 0 0 0 2-2v-4z"/>') },
     { id:'admin', i18n:'settings.navAdmin', adminOnly:true, icon:_ic('<path d="M12 2l8 4v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6z"/><circle cx="12" cy="10" r="2.2"/><path d="M8.5 16a3.5 3.5 0 0 1 7 0"/>') },
+    { id:'experimental', i18n:'settings.navExperimental', adminOnly:true, icon:_ic('<path d="M9 3h6"/><path d="M10 3v6.5L5.2 18.2A2 2 0 0 0 7 21h10a2 2 0 0 0 1.8-2.8L14 9.5V3"/><path d="M8.5 14h7"/>') },
     { id:'help', i18n:'settings.navHelp', icon:_ic('<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4"/><line x1="12" y1="17" x2="12" y2="17.01"/>') }
   ];
   /* Chaque onglet des reglages est un emplacement d'icone. La liste vient de
@@ -753,7 +761,7 @@ LaRuche.Settings = (function(){
     return SECTIONS.filter(function(s){ return !s.adminOnly || admin; });
   }
   // Legacy alias: old code/links that referenced 'mcp' now resolve to the Capabilities section.
-  var _ALIASES = { mcp:'capabilities', models:'providers' };
+  var _ALIASES = { mcp:'capabilities', models:'providers', paradigm:'experimental' };
 
   function _renderNav(){
     var bar = document.getElementById('settingsTabsBar');
@@ -1115,6 +1123,8 @@ LaRuche.Settings = (function(){
      different. */
   function _monterOnglet(tab, el) {
     switch(tab) {
+      case 'experimental':
+      case 'paradigm': LaRuche.Paradigm.mount(el); break;
       case 'appearance': loadApparence(el); break;
       case 'profile': loadProfile(el); break;
       case 'general': loadGeneral(el); break;
@@ -1304,6 +1314,8 @@ LaRuche.Settings = (function(){
   // two probe-backed cards fill themselves in parallel.
   function loadGeneral(el) {
     var curLang = (LaRuche.i18n && LaRuche.i18n.get) ? LaRuche.i18n.get() : 'fr';
+    var estBureau = !!window.__LARUCHE_BUREAU__;
+    var demAuto = !!window.__LARUCHE_DEMARRAGE__;
     el.innerHTML = '<div class="settings-grid">'+
       '<div class="settings-card"><div class="settings-card-title">'+LaRuche.i18n.t('settings.navGeneral')+'</div>'+
       '<div class="settings-card-desc">'+LaRuche.i18n.t('settings.languageHint')+'</div>'+
@@ -1311,6 +1323,10 @@ LaRuche.Settings = (function(){
         '<option value="fr"'+(curLang==='fr'?' selected':'')+'>Français</option>'+
         '<option value="en"'+(curLang==='en'?' selected':'')+'>English</option>'+
       '</select></div>'+
+      (estBureau
+        ? '<div class="settings-row" style="margin-top:10px"><span class="settings-label">'+LaRuche.i18n.t('settings.autostartLabel')+'</span><label class="lr-switch"><input type="checkbox" id="cfgDemarrageAuto"'+(demAuto?' checked':'')+'><span class="lr-slider"></span></label></div>'+
+          '<div class="settings-card-desc">'+LaRuche.i18n.t('settings.autostartHint')+'</div>'
+        : '')+
       '</div>'+
       '<div class="settings-card"><div class="settings-card-title">'+LaRuche.i18n.t('settings.security')+'</div>'+
       '<div class="settings-row"><span class="settings-label">'+LaRuche.i18n.t('settings.secretsTitle')+'</span><span class="settings-value">'+LaRuche.i18n.t('settings.secretsCount')+'</span></div>'+
@@ -1321,6 +1337,32 @@ LaRuche.Settings = (function(){
       _slot('genOnboarding')+
       '</div>'+
       '</div>';
+
+    if (estBureau) {
+      var cbAuto = el.querySelector('#cfgDemarrageAuto');
+      if (cbAuto) {
+        cbAuto.onchange = function(){
+          var actif = !!this.checked;
+          window.__LARUCHE_DEMARRAGE__ = actif;
+          var a = document.createElement('a');
+          a.href = 'laruche-bureau://demarrage?actif=' + (actif ? '1' : '0');
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          if (LaRuche.Toast) {
+            LaRuche.Toast.show(LaRuche.i18n.t(actif ? 'settings.autostartEnabled' : 'settings.autostartDisabled'), 'ok');
+          }
+        };
+      }
+      if (!window.__larucheDemarrageListener) {
+        window.__larucheDemarrageListener = true;
+        window.addEventListener('laruche-demarrage', function(ev){
+          var cb = document.getElementById('cfgDemarrageAuto');
+          if (cb) cb.checked = !!ev.detail;
+        });
+      }
+    }
 
     _fillSlot(el, 'genSecurite', _loadSondes().then(function(d){ return d.doc||{}; }), _securiteHtml);
     _fillSlot(el, 'genOnboarding',
@@ -1544,7 +1586,7 @@ LaRuche.Settings = (function(){
   function _providerIconHtml(p) {
     p = p || {};
     var provider = (p.provider || '').toLowerCase();
-    var fallback = provider === 'codex' ? 'AI' : provider === 'anthropic' ? 'A' : provider === 'ollama' ? 'O' : provider === 'laruche_local' ? '🐝' : provider === 'apple' ? '' : 'LL';
+    var fallback = provider === 'codex' ? 'AI' : provider === 'xai' ? 'X' : provider === 'anthropic' ? 'A' : provider === 'ollama' ? 'O' : provider === 'laruche_local' ? '🐝' : provider === 'apple' ? '' : 'LL';
     var favicon = _providerFaviconUrl(p.base_url);
     return '<span class="provider-favicon" aria-hidden="true">'+
       '<span class="provider-favicon-fallback">'+fallback+'</span>'+
@@ -1553,9 +1595,13 @@ LaRuche.Settings = (function(){
   }
 
   async function loadProviders(el) {
-    // Status refresh also repairs/updates the built-in Codex profile server-side.
+    // Status refresh also repairs/updates the built-in OAuth profiles server-side.
     var codexStatus = {};
-    try { codexStatus = await fetch('/api/auth/codex/status').then(function(r){return r.json();}); } catch(e) {}
+    var xaiStatus = {};
+    await Promise.all([
+      fetch('/api/auth/codex/status').then(function(r){return r.json();}).then(function(d){ codexStatus = d; }).catch(function(){}),
+      fetch('/api/auth/xai/status').then(function(r){return r.json();}).then(function(d){ xaiStatus = d; }).catch(function(){})
+    ]);
     var data = {};
     try { data = await fetch('/api/profiles').then(function(r){return r.json();}); } catch(e) {}
     var profiles = data.profiles || {};
@@ -1580,12 +1626,19 @@ LaRuche.Settings = (function(){
         '<span>ChatGPT Codex <span class="provider-subtitle">'+LaRuche.i18n.t('settings.codexSubscription')+'</span></span></div>'+
         '<div id="codexAuthBox" class="codex-auth-inline">'+LaRuche.i18n.t('settings.codexLoading')+'</div></div>';
     }
+    var hasXaiProfile = ids.some(function(id){ return profiles[id] && profiles[id].provider === 'xai'; });
+    if(!hasXaiProfile) {
+      html += '<div class="settings-card codex-provider-card" style="border:1px solid var(--amber)">'+
+        '<div class="settings-card-title provider-card-title">'+_providerIconHtml({provider:'xai',base_url:'https://x.ai'})+
+        '<span>SuperGrok (xAI) <span class="provider-subtitle">'+LaRuche.i18n.t('settings.xaiSubscription')+'</span></span></div>'+
+        '<div id="xaiAuthBox" class="codex-auth-inline">'+LaRuche.i18n.t('settings.codexLoading')+'</div></div>';
+    }
 
     ids.forEach(function(id) {
       var p = profiles[id];
       var isActive = (id === active.profile_id);
       var modelCount = (p.models || []).length;
-      var provLabel = p.provider === 'ollama' ? 'Ollama' : p.provider === 'anthropic' ? 'Anthropic' : p.provider === 'codex' ? 'ChatGPT Codex' : p.provider === 'laruche_local' ? LaRuche.i18n.t('settings.localProviderType') : p.provider === 'apple' ? LaRuche.i18n.t('settings.appleProviderType') : 'OpenAI-compat';
+      var provLabel = p.provider === 'ollama' ? 'Ollama' : p.provider === 'anthropic' ? 'Anthropic' : p.provider === 'codex' ? 'ChatGPT Codex' : p.provider === 'xai' ? 'SuperGrok (xAI)' : p.provider === 'laruche_local' ? LaRuche.i18n.t('settings.localProviderType') : p.provider === 'apple' ? LaRuche.i18n.t('settings.appleProviderType') : 'OpenAI-compat';
       // SHARED BY A PEER: base_url = private LAN IP (not loopback) -> separate card, read-only
       // (we don't re-share / edit someone else's provider).
       var _bu = (p.base_url||'').toLowerCase();
@@ -1601,9 +1654,10 @@ LaRuche.Settings = (function(){
         return; // no normal card: neither "Make Public" nor "Edit"
       }
 
+      var isOAuthSub = (p.provider === 'codex' || p.provider === 'xai');
       var pCreds = allCreds.filter(function(c){ return c.provider.toLowerCase() === p.provider.toLowerCase(); });
       var credsHtml = '';
-      if(p.provider !== 'codex' && pCreds.length > 0) {
+      if(!isOAuthSub && pCreds.length > 0) {
         credsHtml += '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border)">';
         credsHtml += '<div style="font-size:10px;color:var(--text-dim);margin-bottom:6px;font-weight:bold">'+LaRuche.i18n.t('settings.credPool')+'</div>';
         pCreds.forEach(function(c){
@@ -1617,11 +1671,13 @@ LaRuche.Settings = (function(){
         });
         credsHtml += '</div>';
       }
-      var addCredBtn = p.provider === 'codex' ? '' : '<button onclick="LaRuche.Settings.addCredential(\''+p.provider+'\')" style="margin-top:8px;background:none;border:1px dashed var(--border);color:var(--text-dim);border-radius:4px;padding:4px 10px;cursor:pointer;font-size:10px;width:100%">'+LaRuche.i18n.t('settings.addCredKey')+'</button>';
+      var addCredBtn = isOAuthSub ? '' : '<button onclick="LaRuche.Settings.addCredential(\''+p.provider+'\')" style="margin-top:8px;background:none;border:1px dashed var(--border);color:var(--text-dim);border-radius:4px;padding:4px 10px;cursor:pointer;font-size:10px;width:100%">'+LaRuche.i18n.t('settings.addCredKey')+'</button>';
       var codexAuthHtml = p.provider === 'codex'
         ? '<div id="codexAuthBox" class="codex-auth-inline">'+LaRuche.i18n.t('settings.codexLoading')+'</div>'
+        : p.provider === 'xai'
+        ? '<div id="xaiAuthBox" class="codex-auth-inline">'+LaRuche.i18n.t('settings.codexLoading')+'</div>'
         : '';
-      var apiKeyHtml = (p.provider === 'codex' || p.provider === 'laruche_local' || p.provider === 'apple') ? '' :
+      var apiKeyHtml = (isOAuthSub || p.provider === 'laruche_local' || p.provider === 'apple') ? '' :
         '<div class="settings-row"><span class="settings-label">'+LaRuche.i18n.t('settings.apiKeyLabel')+'</span><span class="settings-value">'+(p.api_key?LaRuche.i18n.t('settings.apiKeySet'):LaRuche.i18n.t('settings.apiKeyNone'))+'</span></div>';
 
       var _vis = p.visibility || 'prive';
@@ -1632,9 +1688,9 @@ LaRuche.Settings = (function(){
         ? '<span style="color:var(--cyan);font-size:10px;font-weight:bold;margin-left:8px;">'+LaRuche.i18n.t('settings.visRestrictedN')+' ('+_nAllowed+')</span>'
         : '<span style="color:var(--text-dim);font-size:10px;font-weight:bold;margin-left:8px;">'+LaRuche.i18n.t('settings.visPrivate')+'</span>';
       var visToggleBtn = '<button onclick="LaRuche.Settings.openAccess(\''+id+'\', \''+_vis+'\', \''+encodeURIComponent(JSON.stringify(p.allowed_peers||[]))+'\')" style="margin-left:auto;background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:4px;padding:2px 8px;font-size:10px;cursor:pointer;">'+LaRuche.i18n.t('settings.accessBtn')+'</button>';
-      html += '<div class="settings-card '+(p.provider==='codex'?'codex-provider-card':'')+'" style="'+(isActive?'border:1px solid var(--amber);':'')+'">'+
+      html += '<div class="settings-card '+(isOAuthSub?'codex-provider-card':'')+'" style="'+(isActive?'border:1px solid var(--amber);':'')+'">'+
         '<div class="settings-card-title provider-card-title">'+_providerIconHtml(p)+'<span>'+LaRuche.Utils.esc(p.name)+
-        (p.provider==='codex'?' <span class="provider-subtitle">'+LaRuche.i18n.t('settings.codexSubscription')+'</span>':'')+'</span>'+
+        (p.provider==='codex'?' <span class="provider-subtitle">'+LaRuche.i18n.t('settings.codexSubscription')+'</span>':p.provider==='xai'?' <span class="provider-subtitle">'+LaRuche.i18n.t('settings.xaiSubscription')+'</span>':'')+'</span>'+
         (isActive?' <span style="color:var(--amber);font-size:10px;font-weight:normal;margin-left:4px;">'+LaRuche.i18n.t('settings.activeBadge')+'</span>':'')+
         visBadge+visToggleBtn+
         '</div>'+
@@ -1663,6 +1719,7 @@ LaRuche.Settings = (function(){
     }
     el.innerHTML = html;
     if(codexStatus.phase) renderCodexBox(codexStatus); else refreshCodexStatus();
+    if(xaiStatus.phase) renderXaiBox(xaiStatus); else refreshXaiStatus();
     // The memory's embedding model lives with the other models, at the top.
     var embHost = document.createElement('div');
     embHost.id = 'embeddingsCard';
@@ -2394,7 +2451,9 @@ LaRuche.Settings = (function(){
       box.innerHTML = '<div style="color:var(--green)">'+LaRuche.i18n.t('settings.codexConnected')+
         (s.account_id?(' <span style="color:var(--text-dim)">('+LaRuche.Utils.esc(s.account_id)+')</span>'):'')+'</div>'+
         (s.expiring?'<div style="color:var(--amber);font-size:10px;margin-top:4px">'+LaRuche.i18n.t('settings.codexExpiring')+'</div>':'')+
-        '<div style="margin-top:8px"><button onclick="LaRuche.Settings.logoutCodex()" style="background:none;border:1px solid var(--red);color:var(--red);border-radius:4px;padding:2px 10px;cursor:pointer;font-size:10px">'+LaRuche.i18n.t('settings.codexDisconnect')+'</button></div>';
+        '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+
+        '<button id="codexRefreshBtn" onclick="LaRuche.Settings.refreshCodexModels()" style="background:none;border:1px solid var(--cyan);color:var(--cyan);border-radius:4px;padding:2px 10px;cursor:pointer;font-size:10px">'+LaRuche.i18n.t('settings.codexRefreshModels')+'</button>'+
+        '<button onclick="LaRuche.Settings.logoutCodex()" style="background:none;border:1px solid var(--red);color:var(--red);border-radius:4px;padding:2px 10px;cursor:pointer;font-size:10px">'+LaRuche.i18n.t('settings.codexDisconnect')+'</button></div>';
     } else if(s.phase === 'pending' && s.user_code) {
       box.innerHTML = '<div>'+LaRuche.i18n.t('settings.codexConnectInstr')+'</div>'+
         '<ol style="margin:6px 0 6px 16px;padding:0;line-height:1.7">'+
@@ -2450,6 +2509,109 @@ LaRuche.Settings = (function(){
   function logoutCodex() {
     if(!confirm(LaRuche.i18n.t('settings.codexLogoutConfirm'))) return;
     fetch('/api/auth/codex/logout',{method:'POST'}).then(function(){ refreshCodexStatus(); });
+  }
+
+  function refreshCodexModels() {
+    var btn = document.getElementById('codexRefreshBtn');
+    if(btn) { btn.disabled = true; btn.textContent = LaRuche.i18n.t('settings.codexRefreshing'); }
+    fetch('/api/auth/codex/refresh',{method:'POST'}).then(function(r){return r.json();})
+      .then(function(d){
+        var count = (d.models || []).length;
+        LaRuche.Toast.show(LaRuche.i18n.t('settings.codexRefreshed').replace('{n}', String(count)), 'ok');
+        if(LaRuche.Models && LaRuche.Models.loadModels) LaRuche.Models.loadModels();
+        var content = document.getElementById('settingsContent');
+        if(content) loadProviders(content);
+      }).catch(function(){
+        if(btn) { btn.disabled = false; btn.textContent = LaRuche.i18n.t('settings.codexRefreshModels'); }
+        LaRuche.Toast.show(LaRuche.i18n.t('settings.codexError')+LaRuche.i18n.t('settings.codexNetwork'), 'err');
+      });
+  }
+
+  // ── SuperGrok / xAI (OAuth subscription) ────────────────────────
+  var _xaiPoll = null;
+
+  function renderXaiBox(s) {
+    var box = document.getElementById('xaiAuthBox');
+    if(!box) return;
+    s = s || {};
+    if(s.phase === 'connected') {
+      box.innerHTML = '<div style="color:var(--green)">'+LaRuche.i18n.t('settings.codexConnected')+
+        (s.account?(' <span style="color:var(--text-dim)">('+LaRuche.Utils.esc(s.account)+')</span>'):'')+'</div>'+
+        (s.expiring?'<div style="color:var(--amber);font-size:10px;margin-top:4px">'+LaRuche.i18n.t('settings.codexExpiring')+'</div>':'')+
+        '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+
+        '<button id="xaiRefreshBtn" onclick="LaRuche.Settings.refreshXaiModels()" style="background:none;border:1px solid var(--cyan);color:var(--cyan);border-radius:4px;padding:2px 10px;cursor:pointer;font-size:10px">'+LaRuche.i18n.t('settings.codexRefreshModels')+'</button>'+
+        '<button onclick="LaRuche.Settings.logoutXai()" style="background:none;border:1px solid var(--red);color:var(--red);border-radius:4px;padding:2px 10px;cursor:pointer;font-size:10px">'+LaRuche.i18n.t('settings.codexDisconnect')+'</button></div>';
+    } else if(s.phase === 'pending' && s.user_code) {
+      box.innerHTML = '<div>'+LaRuche.i18n.t('settings.codexConnectInstr')+'</div>'+
+        '<ol style="margin:6px 0 6px 16px;padding:0;line-height:1.7">'+
+        '<li>'+LaRuche.i18n.t('settings.codexStep1')+' <a href="'+LaRuche.Utils.esc(s.verification_url)+'" target="_blank" rel="noopener" style="color:var(--amber)">'+LaRuche.Utils.esc(s.verification_url)+'</a></li>'+
+        '<li>'+LaRuche.i18n.t('settings.codexStep2')+' <span style="font-size:16px;font-weight:bold;color:var(--amber);letter-spacing:2px">'+LaRuche.Utils.esc(s.user_code)+'</span></li>'+
+        '</ol>'+
+        '<div style="color:var(--text-dim);font-size:11px">'+LaRuche.i18n.t('settings.codexWaiting')+'</div>';
+    } else if(s.phase === 'error') {
+      box.innerHTML = '<div style="color:var(--red)">'+LaRuche.i18n.t('settings.codexError')+LaRuche.Utils.esc(s.message||'error')+'</div>'+
+        '<div style="margin-top:8px"><button onclick="LaRuche.Settings.startXaiLogin()" style="background:var(--amber);border:none;color:#000;border-radius:4px;padding:4px 12px;cursor:pointer;font-size:11px">'+LaRuche.i18n.t('settings.codexRetry')+'</button></div>';
+    } else {
+      box.innerHTML = '<div>'+LaRuche.i18n.t('settings.xaiUseSubscription')+'</div>'+
+        '<div style="margin-top:8px"><button onclick="LaRuche.Settings.startXaiLogin()" style="background:var(--amber);border:none;color:#000;border-radius:4px;padding:4px 12px;cursor:pointer;font-size:11px;font-weight:bold">'+LaRuche.i18n.t('settings.xaiSignIn')+'</button></div>';
+    }
+  }
+
+  function refreshXaiStatus() {
+    fetch('/api/auth/xai/status').then(function(r){return r.json();})
+      .then(renderXaiBox).catch(function(){});
+  }
+
+  function startXaiLogin() {
+    var box = document.getElementById('xaiAuthBox');
+    if(box) box.innerHTML = '<div style="color:var(--text-dim)">'+LaRuche.i18n.t('settings.codexInit')+'</div>';
+    fetch('/api/auth/xai/start',{method:'POST'}).then(function(r){return r.json();})
+      .then(function(s){
+        renderXaiBox(s);
+        if(s.phase === 'pending' && s.user_code) startXaiPoll();
+      }).catch(function(){
+        renderXaiBox({phase:'error',message:LaRuche.i18n.t('settings.codexNetwork')});
+      });
+  }
+
+  function startXaiPoll() {
+    if(_xaiPoll) clearInterval(_xaiPoll);
+    _xaiPoll = setInterval(function(){
+      fetch('/api/auth/xai/status').then(function(r){return r.json();}).then(function(s){
+        if(s.phase === 'connected' || s.phase === 'error') {
+          clearInterval(_xaiPoll); _xaiPoll = null;
+          renderXaiBox(s);
+          if(s.phase === 'connected') {
+            if(LaRuche.Models && LaRuche.Models.loadModels) LaRuche.Models.loadModels();
+            var content = document.getElementById('settingsContent');
+            if(content) loadProviders(content);
+          }
+        } else {
+          renderXaiBox(s);
+        }
+      }).catch(function(){});
+    }, 3000);
+  }
+
+  function logoutXai() {
+    if(!confirm(LaRuche.i18n.t('settings.xaiLogoutConfirm'))) return;
+    fetch('/api/auth/xai/logout',{method:'POST'}).then(function(){ refreshXaiStatus(); });
+  }
+
+  function refreshXaiModels() {
+    var btn = document.getElementById('xaiRefreshBtn');
+    if(btn) { btn.disabled = true; btn.textContent = LaRuche.i18n.t('settings.codexRefreshing'); }
+    fetch('/api/auth/xai/refresh',{method:'POST'}).then(function(r){return r.json();})
+      .then(function(d){
+        var count = (d.models || []).length;
+        LaRuche.Toast.show(LaRuche.i18n.t('settings.codexRefreshed').replace('{n}', String(count)), 'ok');
+        if(LaRuche.Models && LaRuche.Models.loadModels) LaRuche.Models.loadModels();
+        var content = document.getElementById('settingsContent');
+        if(content) loadProviders(content);
+      }).catch(function(){
+        if(btn) { btn.disabled = false; btn.textContent = LaRuche.i18n.t('settings.codexRefreshModels'); }
+        LaRuche.Toast.show(LaRuche.i18n.t('settings.codexError')+LaRuche.i18n.t('settings.codexNetwork'), 'err');
+      });
   }
 
   async function showProfileForm(editId) {
@@ -4890,7 +5052,7 @@ LaRuche.Settings = (function(){
 
   function toggleVisibility(id, providerType, currentVis) {
     var newVis = currentVis === 'public_proxy' ? 'prive' : 'public_proxy';
-    if(newVis === 'public_proxy' && (providerType === 'openai' || providerType === 'anthropic' || providerType === 'codex')) {
+    if(newVis === 'public_proxy' && (providerType === 'openai' || providerType === 'anthropic' || providerType === 'codex' || providerType === 'xai')) {
       if(!confirm(LaRuche.i18n.t('settings.publicProviderConfirm'))) {
         return;
       }
@@ -6669,7 +6831,7 @@ var st = document.getElementById('kanban-statut')?document.getElementById('kanba
   }
 
   return { init:init, loadAdmin:loadAdmin, adminDeleteUser:adminDeleteUser, adminSetRole:adminSetRole, adminSetPassword:adminSetPassword, saveChatCfg:saveChatCfg, ouvrirSection:ouvrirSection, deepLink:deepLink, loadProfile:loadProfile, profileSaveName:profileSaveName, profileRemoveAvatar:profileRemoveAvatar, profileSavePassword:profileSavePassword, profileSaveFiche:profileSaveFiche, totpStart:totpStart, totpEnable:totpEnable, totpDisable:totpDisable, openBlueprintForm:openBlueprintForm, instanciateBlueprint:instanciateBlueprint, openNewBlueprintForm:openNewBlueprintForm, saveNewBlueprint:saveNewBlueprint, addBlueprintSlotRow:addBlueprintSlotRow, deleteBlueprint:deleteBlueprint, enter:enter, leave:leave, createCron:createCron, deleteCronTask:deleteCronTask, createWatcher:createWatcher, editWatcher:editWatcher, saveWatcherEdit:saveWatcherEdit, updateWatcherEditModelSelect:updateWatcherEditModelSelect, toggleWatcherCard:toggleWatcherCard, toggleWatcherActive:toggleWatcherActive, basculerEtat:basculerEtat, testerVigie:testerVigie, updateWatcherCardModelSelect:updateWatcherCardModelSelect, rechargerWatchers:rechargerWatchers, refreshTab:refreshTab, dock:dock, dockCustom:dockCustom, fermerDockSi:fermerDockSi, fermerDock:fermerDock,
-    loadGeneral:loadGeneral, loadCron:loadCron, loadWatchers:loadWatchers, loadKanban:loadKanban, loadBlueprints:loadBlueprints, loadCronTimeline:loadCronTimeline, saveChannels:saveChannels, setChannelModel:setChannelModel, saveContextCfg:saveContextCfg, saveRuntimeCfg:saveRuntimeCfg, saveReineCfg:saveReineCfg, reineToggleUnlim:reineToggleUnlim, renderReineProposals:renderReineProposals, reineApprove:reineApprove, reineReject:reineReject, reineApplySafe:reineApplySafe, toggleCurateur:toggleCurateur, toggleDynamicTools:toggleDynamicTools, toggleHalo:toggleHalo, saveEpisodesCfg:saveEpisodesCfg, clearEpisodes:clearEpisodes, saveVoiceCfg:saveVoiceCfg, addKnowledge:addKnowledge, exportOkf:exportOkf, importOkf:importOkf, deleteKnowledge:deleteKnowledge, editKnowledge:editKnowledge, saveKnowledgeEdit:saveKnowledgeEdit, startChannel:startChannel, stopChannel:stopChannel, showProfileForm:showProfileForm, embModeChanged:embModeChanged, embRefreshState:embRefreshState, loadLocalModels:loadLocalModels, localRefresh:localRefresh, localImport:localImport, localSuggest:localSuggest, localOpenFolder:localOpenFolder, localDelete:localDelete, localUseEmbeddings:localUseEmbeddings, localSetRole:localSetRole, localDlCatalog:localDlCatalog, localDlUrl:localDlUrl, localDlAction:localDlAction, localDlEvent:localDlEvent, localRedownload:localRedownload, localSettingsToggle:localSettingsToggle, localSettingsSave:localSettingsSave, localSettingsReset:localSettingsReset, localSetProjector:localSetProjector, localVerifyProjector:localVerifyProjector, localEngineEvent:localEngineEvent, localEngineAction:localEngineAction, localEngineJournal:localEngineJournal, localEngineRedetect:localEngineRedetect, localIdleSave:localIdleSave, embListModels:embListModels, embTest:embTest, embApply:embApply, embReset:embReset, editProfile:editProfile, deleteProfile:deleteProfile, testProfile:testProfile, saveProfile:saveProfile, onProfileProviderChange:onProfileProviderChange, startCodexLogin:startCodexLogin, logoutCodex:logoutCodex, toggleTool:toggleTool, toggleAllTools:toggleAllTools, loadSkills:loadSkills, toggleSkill:toggleSkill, deleteSkill:deleteSkill, newSkill:newSkill, viewSkill:viewSkill, saveSkill:saveSkill, applySkillTools:applySkillTools, toggleSkillTool:toggleSkillTool, filterSkillTools:filterSkillTools, clearSkillTools:clearSkillTools, newForgedTool:newForgedTool, viewForgedTool:viewForgedTool, saveForgedTool:saveForgedTool, deleteForgedTool:deleteForgedTool, createKanbanTask:createKanbanTask, setKanbanDefaultChannel:setKanbanDefaultChannel, setKanbanInterval:setKanbanInterval, loadSecrets: loadSecrets, secretSet: secretSet, secretDelete: secretDelete, reineDataset: reineDataset, secretUpdate: secretUpdate, secretPick: secretPick, secretPickCreate: secretPickCreate, loadMcp: loadMcp, loadMcpServers: loadMcpServers, loadMcpPorte: loadMcpPorte, saveMcpPorte: saveMcpPorte, mcpUnban: mcpUnban, gotoMcpCapabilities: gotoMcpCapabilities, deleteMcpServer: deleteMcpServer, updateKanbanModelSelect: updateKanbanModelSelect, updateKanbanEditModelSelect: updateKanbanEditModelSelect, updateWatcherModelSelect: updateWatcherModelSelect, editCronTask:editCronTask, lancerCronTask:lancerCronTask, visionReessayer:visionReessayer, saveCronTask:saveCronTask, majModelesEdition:majModelesEdition, deleteKanbanTask:deleteKanbanTask, editKanbanTask:editKanbanTask, saveKanbanEdit:saveKanbanEdit, toggleKanbanResult:toggleKanbanResult, setKanbanView:setKanbanView, lancerKanbanTask:lancerKanbanTask, adminPickAvatar:adminPickAvatar, loadKanbanTodo:loadKanbanTodo, saveKanbanTodo:saveKanbanTodo, kanbanTodoMaintenant:kanbanTodoMaintenant, addCredential:addCredential, deleteCredential:deleteCredential, updateCronModelSelect:updateCronModelSelect, updateCronEditModelSelect:updateCronEditModelSelect, toggleVisibility:toggleVisibility, openAccess:openAccess, tlZoom:tlZoom, tlRecenter:tlRecenter, tlDetail:tlDetail, tlAll:tlAll, tlReload:tlReload, tlRun:tlRun, tlEdit:tlEdit, tlSaveEdit:tlSaveEdit, tlToggle:tlToggle };
+    loadGeneral:loadGeneral, loadCron:loadCron, loadWatchers:loadWatchers, loadKanban:loadKanban, loadBlueprints:loadBlueprints, loadCronTimeline:loadCronTimeline, saveChannels:saveChannels, setChannelModel:setChannelModel, saveContextCfg:saveContextCfg, saveRuntimeCfg:saveRuntimeCfg, saveReineCfg:saveReineCfg, reineToggleUnlim:reineToggleUnlim, renderReineProposals:renderReineProposals, reineApprove:reineApprove, reineReject:reineReject, reineApplySafe:reineApplySafe, toggleCurateur:toggleCurateur, toggleDynamicTools:toggleDynamicTools, toggleHalo:toggleHalo, saveEpisodesCfg:saveEpisodesCfg, clearEpisodes:clearEpisodes, saveVoiceCfg:saveVoiceCfg, addKnowledge:addKnowledge, exportOkf:exportOkf, importOkf:importOkf, deleteKnowledge:deleteKnowledge, editKnowledge:editKnowledge, saveKnowledgeEdit:saveKnowledgeEdit, startChannel:startChannel, stopChannel:stopChannel, showProfileForm:showProfileForm, embModeChanged:embModeChanged, embRefreshState:embRefreshState, loadLocalModels:loadLocalModels, localRefresh:localRefresh, localImport:localImport, localSuggest:localSuggest, localOpenFolder:localOpenFolder, localDelete:localDelete, localUseEmbeddings:localUseEmbeddings, localSetRole:localSetRole, localDlCatalog:localDlCatalog, localDlUrl:localDlUrl, localDlAction:localDlAction, localDlEvent:localDlEvent, localRedownload:localRedownload, localSettingsToggle:localSettingsToggle, localSettingsSave:localSettingsSave, localSettingsReset:localSettingsReset, localSetProjector:localSetProjector, localVerifyProjector:localVerifyProjector, localEngineEvent:localEngineEvent, localEngineAction:localEngineAction, localEngineJournal:localEngineJournal, localEngineRedetect:localEngineRedetect, localIdleSave:localIdleSave, embListModels:embListModels, embTest:embTest, embApply:embApply, embReset:embReset, editProfile:editProfile, deleteProfile:deleteProfile, testProfile:testProfile, saveProfile:saveProfile, onProfileProviderChange:onProfileProviderChange, startCodexLogin:startCodexLogin, logoutCodex:logoutCodex, refreshCodexModels:refreshCodexModels, startXaiLogin:startXaiLogin, logoutXai:logoutXai, refreshXaiModels:refreshXaiModels, toggleTool:toggleTool, toggleAllTools:toggleAllTools, loadSkills:loadSkills, toggleSkill:toggleSkill, deleteSkill:deleteSkill, newSkill:newSkill, viewSkill:viewSkill, saveSkill:saveSkill, applySkillTools:applySkillTools, toggleSkillTool:toggleSkillTool, filterSkillTools:filterSkillTools, clearSkillTools:clearSkillTools, newForgedTool:newForgedTool, viewForgedTool:viewForgedTool, saveForgedTool:saveForgedTool, deleteForgedTool:deleteForgedTool, createKanbanTask:createKanbanTask, setKanbanDefaultChannel:setKanbanDefaultChannel, setKanbanInterval:setKanbanInterval, loadSecrets: loadSecrets, secretSet: secretSet, secretDelete: secretDelete, reineDataset: reineDataset, secretUpdate: secretUpdate, secretPick: secretPick, secretPickCreate: secretPickCreate, loadMcp: loadMcp, loadMcpServers: loadMcpServers, loadMcpPorte: loadMcpPorte, saveMcpPorte: saveMcpPorte, mcpUnban: mcpUnban, gotoMcpCapabilities: gotoMcpCapabilities, deleteMcpServer: deleteMcpServer, updateKanbanModelSelect: updateKanbanModelSelect, updateKanbanEditModelSelect: updateKanbanEditModelSelect, updateWatcherModelSelect: updateWatcherModelSelect, editCronTask:editCronTask, lancerCronTask:lancerCronTask, visionReessayer:visionReessayer, saveCronTask:saveCronTask, majModelesEdition:majModelesEdition, deleteKanbanTask:deleteKanbanTask, editKanbanTask:editKanbanTask, saveKanbanEdit:saveKanbanEdit, toggleKanbanResult:toggleKanbanResult, setKanbanView:setKanbanView, lancerKanbanTask:lancerKanbanTask, adminPickAvatar:adminPickAvatar, loadKanbanTodo:loadKanbanTodo, saveKanbanTodo:saveKanbanTodo, kanbanTodoMaintenant:kanbanTodoMaintenant, addCredential:addCredential, deleteCredential:deleteCredential, updateCronModelSelect:updateCronModelSelect, updateCronEditModelSelect:updateCronEditModelSelect, toggleVisibility:toggleVisibility, openAccess:openAccess, tlZoom:tlZoom, tlRecenter:tlRecenter, tlDetail:tlDetail, tlAll:tlAll, tlReload:tlReload, tlRun:tlRun, tlEdit:tlEdit, tlSaveEdit:tlSaveEdit, tlToggle:tlToggle };
 })();
 
 /* ── CronBuilder: reusable "human-friendly" component (missions + cron) ── */

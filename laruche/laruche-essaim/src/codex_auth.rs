@@ -28,6 +28,8 @@ pub const CODEX_OAUTH_CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrann";
 pub const CODEX_OAUTH_ISSUER: &str = "https://auth.openai.com";
 pub const CODEX_OAUTH_TOKEN_URL: &str = "https://auth.openai.com/oauth/token";
 pub const DEFAULT_CODEX_BASE_URL: &str = "https://chatgpt.com/backend-api/codex";
+/// Client version sent to the Codex backend (satisfies `minimal_client_version` checks).
+pub const CODEX_CLIENT_VERSION: &str = "0.162.1";
 /// Refresh the access token when it has less than 120 s of validity left.
 pub const ACCESS_TOKEN_REFRESH_SKEW_SECONDS: i64 = 120;
 
@@ -58,7 +60,7 @@ struct ProviderState {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct AuthStore {
     #[serde(default)]
-    providers: HashMap<String, ProviderState>,
+    providers: HashMap<String, serde_json::Value>,
 }
 
 /// Path of the LaRuche auth store: `~/.laruche/auth.json`.
@@ -116,8 +118,9 @@ pub fn clear_codex_tokens() -> Result<()> {
 /// Reads the stored Codex tokens (None if absent / incomplete).
 pub fn read_codex_tokens() -> Option<CodexTokens> {
     let store = load_store();
-    let state = store.providers.get("openai-codex")?;
-    let tokens = state.tokens.clone()?;
+    let raw = store.providers.get("openai-codex")?;
+    let state: ProviderState = serde_json::from_value(raw.clone()).ok()?;
+    let tokens = state.tokens?;
     if tokens.is_complete() {
         Some(tokens)
     } else {
@@ -129,16 +132,16 @@ pub fn read_codex_tokens() -> Option<CodexTokens> {
 pub fn save_codex_tokens(tokens: &CodexTokens) -> Result<()> {
     let mut store = load_store();
     let last_refresh = tokens.last_refresh.clone().unwrap_or_else(now_iso8601);
-    store.providers.insert(
-        "openai-codex".to_string(),
-        ProviderState {
-            tokens: Some(CodexTokens {
-                last_refresh: Some(last_refresh.clone()),
-                ..tokens.clone()
-            }),
-            last_refresh: Some(last_refresh),
-        },
-    );
+    let state = ProviderState {
+        tokens: Some(CodexTokens {
+            last_refresh: Some(last_refresh.clone()),
+            ..tokens.clone()
+        }),
+        last_refresh: Some(last_refresh),
+    };
+    store
+        .providers
+        .insert("openai-codex".to_string(), serde_json::to_value(state)?);
     save_store(&store)
 }
 
@@ -190,13 +193,86 @@ pub fn codex_headers(access_token: &str) -> HashMap<String, String> {
     let mut headers = HashMap::new();
     headers.insert(
         "User-Agent".to_string(),
-        "codex_cli_rs/0.0.0 (LaRuche)".to_string(),
+        format!("codex_cli_rs/{CODEX_CLIENT_VERSION} (LaRuche)"),
     );
     headers.insert("originator".to_string(), "codex_cli_rs".to_string());
     if let Some(acct) = account_id_from_token(access_token) {
         headers.insert("ChatGPT-Account-ID".to_string(), acct);
     }
     headers
+}
+
+/// Parses the JSON payload from `GET {base_url}/models` into an ordered, deduplicated
+/// list of visible model slugs supported by the current ChatGPT subscription.
+pub fn parse_codex_models_response(body: &serde_json::Value) -> Vec<String> {
+    let Some(entries) = body.get("models").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+
+    let collect = |only_listed: bool| -> Vec<(u64, usize, String)> {
+        entries
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, m)| {
+                let slug = m.get("slug").and_then(|v| v.as_str())?.trim();
+                if slug.is_empty() {
+                    return None;
+                }
+                if m.get("supported_in_api").and_then(|v| v.as_bool()) == Some(false) {
+                    return None;
+                }
+                if only_listed {
+                    if let Some(vis) = m.get("visibility").and_then(|v| v.as_str()) {
+                        if vis != "list" {
+                            return None;
+                        }
+                    }
+                }
+                let priority = m
+                    .get("priority")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(u64::MAX);
+                Some((priority, idx, slug.to_string()))
+            })
+            .collect()
+    };
+
+    let mut rows = collect(true);
+    if rows.is_empty() {
+        rows = collect(false);
+    }
+    rows.sort_by_key(|(prio, idx, _)| (*prio, *idx));
+
+    let mut out = Vec::with_capacity(rows.len());
+    for (_, _, slug) in rows {
+        if !out.contains(&slug) {
+            out.push(slug);
+        }
+    }
+    out
+}
+
+/// Fetches the current model catalog available to this ChatGPT Codex subscription.
+pub async fn discover_codex_models(base_url: &str, access_token: &str) -> Result<Vec<String>> {
+    let base = base_url.trim_end_matches('/');
+    let url = format!("{base}/models?client_version={CODEX_CLIENT_VERSION}");
+    let client = reqwest::Client::new();
+    let mut req = client
+        .get(&url)
+        .header("Authorization", format!("Bearer {access_token}"))
+        .header("Accept", "application/json")
+        .timeout(Duration::from_secs(12));
+    for (k, v) in codex_headers(access_token) {
+        req = req.header(k, v);
+    }
+    let resp = req.send().await.context("fetching Codex models catalog")?;
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        bail!("Codex models discovery failed (HTTP {status}): {body}");
+    }
+    let body: serde_json::Value = resp.json().await.context("invalid Codex models JSON")?;
+    Ok(parse_codex_models_response(&body))
 }
 
 // --- Import / auto-repair from the Codex CLI (~/.codex/auth.json) ------------
@@ -540,5 +616,37 @@ mod tests {
             Some("acct_xyz")
         );
         assert!(h.contains_key("User-Agent"));
+    }
+
+    #[test]
+    fn parse_codex_models_filters_hidden_and_sorts_by_priority() {
+        let body = serde_json::json!({
+            "models": [
+                {"slug": "gpt-reserve", "visibility": "hide", "priority": 1, "supported_in_api": true},
+                {"slug": "gpt-6-luna", "visibility": "list", "priority": 6, "supported_in_api": true},
+                {"slug": "gpt-6.1-terra", "visibility": "list", "priority": 2, "supported_in_api": true},
+                {"slug": "gpt-6.1-sol", "visibility": "list", "priority": 3, "supported_in_api": true},
+                {"slug": "gpt-6.1-terra", "visibility": "list", "priority": 4, "supported_in_api": true},
+                {"slug": "disabled-model", "visibility": "list", "priority": 1, "supported_in_api": false}
+            ]
+        });
+        assert_eq!(
+            parse_codex_models_response(&body),
+            vec!["gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-luna"]
+        );
+    }
+
+    #[test]
+    fn parse_codex_models_falls_back_when_all_hidden() {
+        let body = serde_json::json!({
+            "models": [
+                {"slug": "fallback-b", "visibility": "hide", "priority": 2, "supported_in_api": true},
+                {"slug": "fallback-a", "visibility": "hide", "priority": 1, "supported_in_api": true}
+            ]
+        });
+        assert_eq!(
+            parse_codex_models_response(&body),
+            vec!["fallback-a", "fallback-b"]
+        );
     }
 }

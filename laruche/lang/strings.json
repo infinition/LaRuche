@@ -6714,5 +6714,373 @@
   "local.toolsUnverified": {
     "en": "not verified for this file",
     "fr": "non vérifiés pour ce fichier"
+  },
+  "paradigm.title": {
+    "en": "Paradigm",
+    "fr": "Paradigm"
+  },
+  "paradigm.intro": {
+    "en": "See what agents learn and which decisions are handled by reflexes.",
+    "fr": "Observer ce que les agents apprennent et les décisions confiées aux réflexes."
+  },
+  "paradigm.refresh": {
+    "en": "Refresh",
+    "fr": "Actualiser"
+  },
+  "paradigm.loading": {
+    "en": "Loading…",
+    "fr": "Chargement…"
+  },
+  "paradigm.enabled": {
+    "en": "Enable Paradigm",
+    "fr": "Activer Paradigm"
+  },
+  "paradigm.observeOnly": {
+    "en": "Observe and learn without executing reflexes",
+    "fr": "Observer et apprendre sans exécuter de réflexes"
+  },
+  "paradigm.capture": {
+    "en": "Record detailed experiences",
+    "fr": "Enregistrer les expériences détaillées"
+  },
+  "paradigm.captureHint": {
+    "en": "New traces stay local and may contain mission goals and paths. Turning recording off keeps existing files.",
+    "fr": "Les nouvelles traces restent locales et peuvent contenir les objectifs et chemins des missions. Désactiver la collecte conserve les fichiers déjà enregistrés."
+  },
+  "paradigm.mode_off": {
+    "en": "Off: no reflex execution or new learning. Existing memory is preserved.",
+    "fr": "Désactivé : aucune exécution par réflexe et aucun nouvel apprentissage. La mémoire est conservée."
+  },
+  "paradigm.mode_observe": {
+    "en": "Observe: the model decides. Validated steps from successful missions feed learning.",
+    "fr": "Observation : le modèle décide. Les étapes validées des missions réussies alimentent l’apprentissage."
+  },
+  "paradigm.mode_active": {
+    "en": "Active: certified reflexes handle authorized decisions. Other cases return to the model.",
+    "fr": "Actif : les réflexes certifiés prennent les décisions autorisées. Les autres cas reviennent au modèle."
+  },
+  "paradigm.reflexes": {
+    "en": "Reflex decisions",
+    "fr": "Décisions par réflexe"
+  },
+  "paradigm.deliberations": {
+    "en": "Deliberative decisions",
+    "fr": "Décisions délibératives"
+  },
+  "paradigm.examples": {
+    "en": "Validated examples",
+    "fr": "Exemples validés"
+  },
+  "paradigm.families": {
+    "en": "Active families",
+    "fr": "Familles actives"
+  },
+  "paradigm.familyTitle": {
+    "en": "Procedural memory",
+    "fr": "Mémoire procédurale"
+  },
+  "paradigm.decisionTitle": {
+    "en": "Recent decisions",
+    "fr": "Décisions récentes"
+  },
+  "paradigm.decisionHint": {
+    "en": "Updates every 5 seconds. Open a row to inspect its provenance. This log covers the current service run.",
+    "fr": "Mise à jour toutes les 5 secondes. Ouvrir une ligne pour consulter sa provenance. Ce journal couvre le démarrage actuel du service."
+  },
+  "paradigm.experienceTitle": {
+    "en": "Experiences and exports",
+    "fr": "Expériences et exports"
+  },
+  "paradigm.experienceHint": {
+    "en": "Validated examples contain the actions and features used to compile reflexes. Raw traces also include failures and uncertain outcomes without treating them as positive examples.",
+    "fr": "Les exemples validés contiennent les actions et caractéristiques utilisées pour compiler les réflexes. Les traces brutes contiennent aussi les échecs et résultats incertains, sans les transformer en exemples positifs."
+  },
+  "paradigm.dataset": {
+    "en": "Dataset to inspect",
+    "fr": "Données à consulter"
+  },
+  "paradigm.trusted": {
+    "en": "Validated examples",
+    "fr": "Exemples validés"
+  },
+  "paradigm.raw": {
+    "en": "Raw traces",
+    "fr": "Traces brutes"
+  },
+  "paradigm.exportDataset": {
+    "en": "Export JSONL data",
+    "fr": "Exporter les données JSONL"
+  },
+  "paradigm.exportReport": {
+    "en": "Export JSON report",
+    "fr": "Exporter le rapport JSON"
+  },
+  "paradigm.previous": {
+    "en": "Previous",
+    "fr": "Précédent"
+  },
+  "paradigm.next": {
+    "en": "Next",
+    "fr": "Suivant"
+  },
+  "paradigm.saved": {
+    "en": "Configuration saved.",
+    "fr": "Configuration enregistrée."
+  },
+  "paradigm.updated": {
+    "en": "Service connected. Updated at {time}.",
+    "fr": "Service connecté. Actualisé à {time}."
+  },
+  "paradigm.noFamilies": {
+    "en": "No certified families yet. Successful missions will build the memory.",
+    "fr": "Aucune famille certifiée. Les missions réussies permettront de constituer la mémoire."
+  },
+  "paradigm.noDecisions": {
+    "en": "No decisions recorded since startup.",
+    "fr": "Aucune décision enregistrée depuis ce démarrage."
+  },
+  "paradigm.noExamples": {
+    "en": "No validated examples available.",
+    "fr": "Aucun exemple validé disponible."
+  },
+  "paradigm.noRaw": {
+    "en": "No raw traces available. Enable recording to retain future experiences.",
+    "fr": "Aucune trace brute disponible. Activer l’enregistrement pour conserver les prochaines expériences."
+  },
+  "paradigm.reflexDecision": {
+    "en": "Reflex",
+    "fr": "Réflexe"
+  },
+  "paradigm.modelDecision": {
+    "en": "Deliberation",
+    "fr": "Délibération"
+  },
+  "paradigm.pending": {
+    "en": "Action pending",
+    "fr": "Action en attente"
+  },
+  "paradigm.executed": {
+    "en": "Authorized",
+    "fr": "Autorisé"
+  },
+  "paradigm.otherReason": {
+    "en": "See detailed reason",
+    "fr": "Voir le motif détaillé"
+  },
+  "paradigm.episode": {
+    "en": "Mission",
+    "fr": "Mission"
+  },
+  "paradigm.page": {
+    "en": "{first} to {last} of {total}",
+    "fr": "{first} à {last} sur {total}"
+  },
+  "paradigm.exporting": {
+    "en": "Preparing export…",
+    "fr": "Préparation de l’export…"
+  },
+  "paradigm.exported": {
+    "en": "Export prepared: {count} records.",
+    "fr": "Export préparé : {count} enregistrements."
+  },
+  "paradigm.reportExported": {
+    "en": "Report prepared.",
+    "fr": "Rapport préparé."
+  },
+  "paradigm.admin_required": {
+    "en": "This view requires a LaRuche administrator account.",
+    "fr": "Cette vue nécessite un compte administrateur de LaRuche."
+  },
+  "paradigm.service_unavailable": {
+    "en": "Paradigm service unavailable. Start LaRuche with the Paradigm launcher, then refresh this view. Agents continue using their model.",
+    "fr": "Service Paradigm indisponible. Lance LaRuche avec le lanceur Paradigm, puis actualise cette vue. Les agents continuent avec leur modèle."
+  },
+  "paradigm.service_incompatible": {
+    "en": "Update and restart the Paradigm service to use this view.",
+    "fr": "Le service Paradigm doit être mis à jour puis redémarré pour afficher cette vue."
+  },
+  "paradigm.local_service_required": {
+    "en": "This view requires the local Paradigm service.",
+    "fr": "Cette vue nécessite le service Paradigm local."
+  },
+  "paradigm.persistence_required": {
+    "en": "Recording requires a service configured with a persistent state file.",
+    "fr": "La collecte nécessite un service configuré avec un fichier de mémoire persistant."
+  },
+  "paradigm.request_failed": {
+    "en": "Request failed. Refresh to check the service status.",
+    "fr": "La requête a échoué. Actualise la vue pour vérifier l’état du service."
+  },
+  "paradigm.trust_active": {
+    "en": "Active",
+    "fr": "Actif"
+  },
+  "paradigm.trust_candidate": {
+    "en": "Candidate",
+    "fr": "Candidat"
+  },
+  "paradigm.trust_deliberative": {
+    "en": "Deliberative",
+    "fr": "Délibératif"
+  },
+  "paradigm.trust_no_reflex": {
+    "en": "Learning",
+    "fr": "En apprentissage"
+  },
+  "paradigm.reason_no_active_reflex": {
+    "en": "No active reflex yet",
+    "fr": "Pas encore de réflexe actif"
+  },
+  "paradigm.reason_out_of_distribution": {
+    "en": "Unrepresented situation",
+    "fr": "Situation non représentée"
+  },
+  "paradigm.reason_family_not_trusted": {
+    "en": "Uncertified family",
+    "fr": "Famille non certifiée"
+  },
+  "paradigm.reason_unverified_goal_context": {
+    "en": "Goal lacks validated experience",
+    "fr": "Objectif sans expérience validée"
+  },
+  "paradigm.reason_low_confidence": {
+    "en": "Insufficient confidence",
+    "fr": "Confiance insuffisante"
+  },
+  "paradigm.reason_action_not_available": {
+    "en": "Tool unavailable",
+    "fr": "Outil indisponible"
+  },
+  "paradigm.reason_action_not_in_reflex_policy": {
+    "en": "Action reserved for the model",
+    "fr": "Action réservée au modèle"
+  },
+  "paradigm.reason_risk_above_policy": {
+    "en": "Risk exceeds authorization",
+    "fr": "Risque hors autorisation"
+  },
+  "paradigm.reason_no_argument_template": {
+    "en": "Arguments cannot be reused",
+    "fr": "Arguments non réutilisables"
+  },
+  "paradigm.reason_incomplete_goal": {
+    "en": "Truncated instruction",
+    "fr": "Instruction tronquée"
+  },
+  "paradigm.reason_repeated_reflex_action": {
+    "en": "Repetition prevented",
+    "fr": "Répétition évitée"
+  },
+  "paradigm.reason_shadow_sample": {
+    "en": "Control observation",
+    "fr": "Observation de contrôle"
+  },
+  "paradigm.reason_paradigm_disabled": {
+    "en": "Paradigm disabled",
+    "fr": "Paradigm désactivé"
+  },
+  "paradigm.reason_observation_mode": {
+    "en": "Observation mode",
+    "fr": "Mode observation"
+  },
+  "paradigm.reason_no_decision_requested": {
+    "en": "Additional observation",
+    "fr": "Observation supplémentaire"
+  },
+  "compagnon.nom": {
+    "en": "LaRuche",
+    "fr": "LaRuche"
+  },
+  "compagnon.placeholder": {
+    "en": "Send a message",
+    "fr": "Envoyer un message"
+  },
+  "compagnon.appeler": {
+    "en": "Call LaRuche (voice mode)",
+    "fr": "Appeler LaRuche (mode vocal)"
+  },
+  "compagnon.nouvelle": {
+    "en": "New conversation",
+    "fr": "Nouvelle conversation"
+  },
+  "compagnon.agrandir": {
+    "en": "Open full window",
+    "fr": "Ouvrir la fenêtre complète"
+  },
+  "compagnon.joindre": {
+    "en": "Attach a file",
+    "fr": "Joindre un fichier"
+  },
+  "compagnon.micro": {
+    "en": "Voice dictation",
+    "fr": "Dictée vocale"
+  },
+  "compagnon.envoyer": {
+    "en": "Send",
+    "fr": "Envoyer"
+  },
+  "compagnon.arreter": {
+    "en": "Stop generation",
+    "fr": "Arrêter la génération"
+  },
+  "compagnon.historique": {
+    "en": "Conversation history",
+    "fr": "Historique des conversations"
+  },
+  "compagnon.rechercher": {
+    "en": "Filter conversations...",
+    "fr": "Filtrer les conversations..."
+  },
+  "compagnon.aucuneConv": {
+    "en": "No conversations yet",
+    "fr": "Aucune conversation"
+  },
+  "compagnon.sansTitre": {
+    "en": "Untitled conversation",
+    "fr": "Conversation sans titre"
+  },
+  "compagnon.epingler": {
+    "en": "Pin conversation on top",
+    "fr": "Épingler la conversation au premier plan"
+  },
+  "compagnon.desepingler": {
+    "en": "Unpin conversation",
+    "fr": "Désépingler la conversation"
+  },
+  "chat.reasoningShown": {
+    "en": "Reasoning shown",
+    "fr": "Raisonnement affiché"
+  },
+  "chat.reasoningHidden": {
+    "en": "Reasoning hidden",
+    "fr": "Raisonnement masqué"
+  },
+  "settings.autostartLabel": {
+    "en": "Launch at login (minimized)",
+    "fr": "Lancer au démarrage (réduit)"
+  },
+  "settings.autostartHint": {
+    "en": "Starts LaRuche in the background in the system menu bar / tray when you sign in.",
+    "fr": "Démarre LaRuche en arrière-plan dans la barre système à l'ouverture de session."
+  },
+  "settings.autostartEnabled": {
+    "en": "Launch at login enabled (minimized)",
+    "fr": "Lancement au démarrage activé (réduit)"
+  },
+  "settings.autostartDisabled": {
+    "en": "Launch at login disabled",
+    "fr": "Lancement au démarrage désactivé"
+  },
+  "settings.navExperimental": {
+    "en": "Experimental",
+    "fr": "Expérimental"
+  },
+  "paradigm.requirementsTitle": {
+    "en": "What is Paradigm & requirements",
+    "fr": "Qu'est-ce que Paradigm et conditions d'activation"
+  },
+  "paradigm.requirementsBody": {
+    "en": "Paradigm is an optional external local service for procedural memory: it lets LaRuche replay validated tool reflexes before calling the LLM. It requires the separate Paradigm service running locally on http://127.0.0.1:8765 (or the loopback URL set in LARUCHE_PARADIGM_URL) and an administrator session. Without this service running, the controls stay disabled and LaRuche works normally without it.",
+    "fr": "Paradigm est un service local externe optionnel de mémoire procédurale : il permet à LaRuche de rejouer des réflexes d'outils déjà validés avant d'appeler le modèle. Son activation nécessite le service Paradigm lancé séparément sur http://127.0.0.1:8765 (ou l'URL locale définie dans LARUCHE_PARADIGM_URL) ainsi qu'une session administrateur. Sans ce service actif, les commandes restent désactivées et LaRuche fonctionne normalement sans lui."
   }
 }

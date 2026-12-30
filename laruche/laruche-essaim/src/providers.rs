@@ -890,6 +890,25 @@ pub async fn provider_chat_stream_effort(
         "codex" => {
             codex_chat_stream(model, messages, temperature, max_tokens, api_base, effort).await
         }
+        "xai" => {
+            let access_token = crate::xai_auth::resolve_xai_access_token()
+                .await
+                .map_err(|e| anyhow::anyhow!("Auth SuperGrok (xAI): {e}"))?;
+            let base = api_base
+                .filter(|b| !b.trim().is_empty())
+                .or(Some(crate::xai_auth::DEFAULT_XAI_BASE_URL));
+            openai_chat_stream(
+                model,
+                messages,
+                temperature,
+                max_tokens,
+                &access_token,
+                base,
+                tools,
+                effort,
+            )
+            .await
+        }
         _ => ollama_chat_stream(ollama_url, model, messages, temperature, max_tokens, tools).await,
     }
 }

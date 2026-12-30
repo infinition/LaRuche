@@ -1,8 +1,17 @@
 # Changelog
 
-## [Unreleased]
+## [1.8.0] - 2026-12-30
 
 ### Ajout
+
+- Fournisseur « Apple, sur ce Mac » (macOS 26 et plus recent) : un pont Swift joint le
+  framework FoundationModels depuis le binaire, donc ni terminal, ni licence a accepter
+  a la main, ni processus tiers. Ni adresse ni cle, rien a telecharger : le modele
+  appartient au systeme et il est partage. Son profil est cree une fois sur un Mac et
+  n est jamais reimpose. Contexte de 8192 tokens, entree et sortie confondues ; outils
+  par le rail texte comme le moteur livre ; une mission portant une image est rejouee
+  sans elle. Les embeddings restent sur le moteur que LaRuche embarque, Apple n en
+  exposant aucun.
 
 - Moteur llama.cpp livre et pilote par LaRuche (crate `laruche-local`) : release
   epinglee b10988 (0.4.1) et verifiee, un processus par role (chat, embeddings), demarrage a

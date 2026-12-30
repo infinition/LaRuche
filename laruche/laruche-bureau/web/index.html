@@ -86,7 +86,35 @@
     .ruche, .barre i { animation: none; }
     .barre i { width: 100%; opacity: .5; }
   }
+  html.compagnon, html.compagnon body {
+    background: rgba(24, 24, 30, 0.28);
+    border-radius: 34px;
+    overflow: hidden;
+  }
+  html.compagnon body {
+    gap: 10px;
+    padding: 16px 20px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+  @media (prefers-color-scheme: light) {
+    html.compagnon, html.compagnon body {
+      background: rgba(255, 255, 255, 0.36);
+      color: #1c1c1e;
+    }
+    html.compagnon body {
+      border-color: rgba(255, 255, 255, 0.72);
+    }
+  }
+  html.compagnon .ruche { transform: scale(0.72); margin: -12px 0; }
+  html.compagnon h1 { font-size: 15px; }
+  html.compagnon p { font-size: 12px; }
 </style>
+<script>
+  if (location.search.indexOf('compagnon=1') !== -1) {
+    document.documentElement.classList.add('compagnon');
+  }
+</script>
 <body>
   <!-- La MEME ruche que celle de la barre du haut, sept alveoles qui pulsent a
        tour de role. Un hexagone fige disait « ca charge » sans rien montrer, et

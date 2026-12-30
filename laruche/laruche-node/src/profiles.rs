@@ -109,15 +109,17 @@ impl Default for ProfilesConfig {
                 modele_faible: false,
             },
         );
-        Self {
-            version: 1,
+        let mut config = Self {
+            version: VERSION_PROFILS,
             profiles,
             active_model: ActiveModel {
                 profile_id: "ollama-local".to_string(),
                 model: "gemma4:e4b".to_string(),
             },
             channel_overrides: HashMap::new(),
-        }
+        };
+        ajouter_profil_apple(&mut config);
+        config
     }
 }
 
@@ -196,11 +198,52 @@ fn cle_en_clair(api_key: &str) -> bool {
         && !k.contains("{{")
 }
 
+/// Le profil du modele que macOS porte deja.
+///
+/// Il est ajoute une fois, a la migration de version, et jamais reimpose: un
+/// utilisateur qui le supprime ne le voit pas revenir au demarrage suivant.
+/// Sans cela l entree n existait que pour qui savait ouvrir le formulaire et
+/// choisir un type de fournisseur dont il n avait jamais entendu parler.
+#[cfg(target_os = "macos")]
+fn ajouter_profil_apple(cfg: &mut ProfilesConfig) {
+    const ID: &str = "apple-local";
+    if cfg.profiles.contains_key(ID) {
+        return;
+    }
+    cfg.profiles.insert(
+        ID.to_string(),
+        ProviderProfile {
+            provider: laruche_essaim::providers::PROVIDER_APPLE.to_string(),
+            name: "Apple, on this Mac".to_string(),
+            // Ni adresse ni cle: le modele appartient au systeme.
+            base_url: String::new(),
+            api_key: String::new(),
+            // Le framework n en sert qu un, et il n a pas de nom d autre.
+            models: vec!["system".to_string()],
+            visibilite: Visibilite::Prive,
+            allowed_peers: Vec::new(),
+            max_context_length: laruche_essaim::providers::APPLE_CONTEXTE,
+            modele_faible: false,
+        },
+    );
+}
+
+#[cfg(not(target_os = "macos"))]
+fn ajouter_profil_apple(_cfg: &mut ProfilesConfig) {}
+
+/// La version au-dela de laquelle le profil Apple a deja ete propose.
+const VERSION_PROFILS: u32 = 2;
+
 pub fn load_profiles(path: &Path) -> ProfilesConfig {
     if path.exists() {
         match std::fs::read_to_string(path) {
             Ok(raw) => match serde_json::from_str::<ProfilesConfig>(&raw) {
-                Ok(cfg) => {
+                Ok(mut cfg) => {
+                    if cfg.version < VERSION_PROFILS {
+                        ajouter_profil_apple(&mut cfg);
+                        cfg.version = VERSION_PROFILS;
+                        let _ = save_profiles(path, &cfg);
+                    }
                     info!(path = %path.display(), profiles = cfg.profiles.len(), "Loaded provider profiles");
                     avertir_cles_en_clair(&cfg, path);
                     return cfg;
@@ -497,5 +540,97 @@ pub fn active_to_essaim_fields(
             32768,
             false,
         )
+    }
+}
+
+/// Le profil Apple doit apparaitre une fois, et une seule: un utilisateur qui
+/// le supprime ne doit pas le retrouver au demarrage suivant.
+#[cfg(all(test, target_os = "macos"))]
+mod tests_profil_apple {
+    use super::*;
+
+    /// Un fichier par test: ils tournent en parallele dans le meme processus,
+    /// et un nom commun les faisait se marcher dessus.
+    fn fichier(cas: &str) -> std::path::PathBuf {
+        let mut p = std::env::temp_dir();
+        p.push(format!("laruche-profils-{}-{cas}.json", std::process::id()));
+        let _ = std::fs::remove_file(&p);
+        p
+    }
+
+    #[test]
+    fn une_ancienne_configuration_recoit_le_profil() {
+        let chemin = fichier("migration");
+        let mut ancienne = ProfilesConfig::default();
+        ancienne.profiles.remove("apple-local");
+        ancienne.version = 1;
+        save_profiles(&chemin, &ancienne).unwrap();
+
+        let charge = load_profiles(&chemin);
+        let profil = charge.profiles.get("apple-local").expect("profil absent");
+        assert_eq!(profil.provider, laruche_essaim::providers::PROVIDER_APPLE);
+        assert_eq!(profil.models, vec!["system".to_string()]);
+        assert!(profil.base_url.is_empty(), "ce moteur n a pas d adresse");
+        assert!(profil.api_key.is_empty(), "ce moteur n a pas de cle");
+        assert_eq!(charge.version, VERSION_PROFILS);
+        let _ = std::fs::remove_file(&chemin);
+    }
+
+    #[test]
+    fn un_profil_supprime_ne_revient_pas() {
+        let chemin = fichier("supprime");
+        let mut apres_migration = ProfilesConfig::default();
+        apres_migration.profiles.remove("apple-local");
+        assert_eq!(apres_migration.version, VERSION_PROFILS);
+        save_profiles(&chemin, &apres_migration).unwrap();
+
+        let charge = load_profiles(&chemin);
+        assert!(
+            !charge.profiles.contains_key("apple-local"),
+            "le profil est revenu tout seul"
+        );
+        let _ = std::fs::remove_file(&chemin);
+    }
+}
+
+/// Le pont Apple traverse-t-il la chaine de dependances jusqu ici ?
+///
+/// Le crate se testait seul sans rien casser, mais le runtime Swift resout ses
+/// types depuis des noms encodes: a travers essaim puis le noeud, l editeur de
+/// liens elaguait les sections de metadonnees et le premier appel mourait sur
+/// un `fatalError`. Ce test appelle depuis le crate ou le bug se voyait.
+/// cargo test -p laruche-node pont_apple -- --ignored --nocapture
+#[cfg(all(test, target_os = "macos"))]
+mod tests_pont_apple {
+    #[tokio::test]
+    #[ignore = "Demande un Mac dont le modele embarque est pret"]
+    async fn pont_apple_repond_depuis_le_noeud() {
+        use futures_util::StreamExt;
+        let messages = vec![serde_json::json!({
+            "role": "user",
+            "content": "Reponds par le seul mot: bonjour"
+        })];
+        let mut flux = laruche_essaim::providers::provider_chat_stream(
+            laruche_essaim::providers::PROVIDER_APPLE,
+            "system",
+            &messages,
+            0.2,
+            64,
+            "",
+            None,
+            "",
+            None,
+        )
+        .await
+        .expect("le fournisseur a refuse");
+        let mut texte = String::new();
+        let mut fini = false;
+        while let Some(m) = flux.next().await {
+            texte.push_str(&m.text);
+            fini |= m.done;
+        }
+        println!("reponse: {texte:?}");
+        assert!(fini, "le flux ne s est jamais termine");
+        assert!(!texte.trim().is_empty(), "aucun texte n est sorti");
     }
 }

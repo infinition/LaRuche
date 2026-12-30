@@ -2417,7 +2417,7 @@ fn protocole_texte_pour(config: &EssaimConfig) -> bool {
     backend_local(config)
         || !matches!(
             config.provider.as_str(),
-            "openai" | "miel" | "anthropic" | "codex"
+            "openai" | "miel" | "anthropic" | "codex" | "xai"
         )
 }
 
@@ -2675,7 +2675,7 @@ fn profil_pour(config: &EssaimConfig) -> but::ProfilModele {
         return but::ProfilModele::Fragile;
     }
     match config.provider.as_str() {
-        "anthropic" | "codex" => but::ProfilModele::NatifOutils,
+        "anthropic" | "codex" | "xai" => but::ProfilModele::NatifOutils,
         _ => {
             let m = config.model.to_lowercase();
             if m.contains("e4b") || m.contains(":2b") || m.contains("1b") || m.contains("phi") {

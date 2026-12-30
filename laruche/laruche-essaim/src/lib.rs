@@ -28,6 +28,7 @@ pub mod butinage_pont;
 /// pour trois fonctions.
 pub use laruche_butinage::vision;
 pub mod codex_auth;
+pub mod xai_auth;
 pub mod config;
 pub mod contexte;
 pub mod credential_pool;

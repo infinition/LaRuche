@@ -106,6 +106,7 @@ pub(crate) async fn api_doctor(State(state): State<Arc<AppState>>) -> Json<serde
         // than the key being present, so it is reported as configured without a probe.
         "anthropic" => ("Anthropic", None),
         "codex" => ("ChatGPT Codex", None),
+        "xai" => ("SuperGrok (xAI)", None),
         autre if autre.starts_with("peer:") => ("Swarm node", None),
         // Tout le reste parle le dialecte OpenAI, et cela ne dit RIEN sur l'endroit
         // ou ca tourne: un llama.cpp sur la machine comme DeepSeek a l'autre bout

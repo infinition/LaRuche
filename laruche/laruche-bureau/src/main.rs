@@ -22,7 +22,9 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod compagnon;
 mod decouverte;
+mod demarrage;
 
 use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
@@ -216,6 +218,10 @@ fn demarrer_noeud(url: &str) -> Option<Child> {
         // Sans cela le noeud ouvrirait le navigateur par-dessus notre fenetre - on
         // aurait l'interface en double.
         .env("LARUCHE_NO_BROWSER", "1")
+        // La coque fournit deja sa propre icone de barre systeme (y compris sous
+        // Windows): evite une seconde icone dupliquee du noeud dans la zone de
+        // notification.
+        .env("LARUCHE_NO_TRAY", "1")
         // Pas de tableau de bord terminal: la fenetre console qui s'ouvrait a cote
         // de l'application n'etait pas un artefact, c'etait le TUI complet du noeud
         // (journaux, jauges, onglets). Il a tout son sens quand on lance
@@ -535,24 +541,39 @@ fn main() {
 
     // La palette est lue UNE fois, avant la fenetre: l'ecran d'attente s'ouvre
     // deja dans le theme de l'utilisateur, sans transition ni clignotement.
+    let dossier_foyer = foyer();
     let (att_fond, att_texte, att_accent, att_attenue) =
-        palette_attente(&foyer());
+        palette_attente(&dossier_foyer);
     let (fond_r, fond_v, fond_b) = composantes(&att_fond);
-    let textes = textes_attente(&foyer());
+    let textes = textes_attente(&dossier_foyer);
+    let demarrage_auto = demarrage::est_actif();
+    let demarrer_reduit = demarrage::est_reduit_cli();
     let script_init = format!(
-        "window.__LARUCHE_BUREAU__ = true; window.__LARUCHE_PALETTE__ = {}; window.__LARUCHE_TEXTES__ = {};",
+        "window.__LARUCHE_BUREAU__ = true; window.__LARUCHE_MACOS__ = {}; window.__LARUCHE_DEMARRAGE__ = {}; window.__LARUCHE_PALETTE__ = {}; window.__LARUCHE_TEXTES__ = {};",
+        if cfg!(target_os = "macos") { "true" } else { "false" },
+        if demarrage_auto { "true" } else { "false" },
         serde_json::json!({
             "fond": att_fond, "texte": att_texte,
             "accent": att_accent, "attenue": att_attenue
         }),
         textes
     );
+    let script_compagnon = script_init.clone();
+    let foyer_setup = dossier_foyer.clone();
 
     tauri::Builder::default()
         .setup(move |app| {
-            tauri::WebviewWindowBuilder::new(app, "principale", tauri::WebviewUrl::App("index.html".into()))
+            #[cfg(target_os = "macos")]
+            if demarrer_reduit {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
+
+            let handle_nav_principale = app.handle().clone();
+            let fenetre_principale = tauri::WebviewWindowBuilder::new(app, "principale", tauri::WebviewUrl::App("index.html".into()))
                 .title("LaRuche")
                 .inner_size(1400.0, 900.0)
+                .visible(!demarrer_reduit)
+                .on_navigation(move |url| compagnon::traiter_action_principale(&handle_nav_principale, url))
                 // 380 px de large: la SPA est deja responsive et bascule en
                 // presentation telephone sous ~640 px. Un minimum a 900 empechait
                 // simplement d'y arriver, et donc de voir cette mise en page.
@@ -613,10 +634,39 @@ fn main() {
                 })
                 .build()?;
 
+            // Icone de barre de menu et bulle de conversation flottante.
+            if let Err(err) = compagnon::installer(app, &foyer_setup, &script_compagnon) {
+                eprintln!("LaRuche: icone de barre de menu indisponible ({err})");
+            }
+
+            // Si l'app a ete lancee avec `--reduit` mais qu'aucune icone de
+            // barre systeme n'a pu etre creee (ex. Linux sans AppIndicator),
+            // on affiche quand meme la fenetre principale pour ne pas bloquer
+            // l'utilisateur sans acces.
+            if demarrer_reduit && !compagnon::tray_actif() {
+                let _ = fenetre_principale.show();
+            }
+
+            // Fermer la fenetre principale la masque uniquement si l'icone de
+            // barre systeme est active; sinon on laisse l'application quitter
+            // normalement.
+            let handle_fermeture = app.handle().clone();
+            fenetre_principale.on_window_event(move |evenement| {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = evenement {
+                    if compagnon::tray_actif()
+                        && !compagnon::QUITTER.load(std::sync::atomic::Ordering::Relaxed)
+                    {
+                        api.prevent_close();
+                        compagnon::masquer_principale(&handle_fermeture);
+                    }
+                }
+            });
+
             // Des que la cible est connue, la fenetre y va. Un fil de plus plutot
             // qu'une attente dans `setup`: Tauri veut la main pour peindre, et
             // bloquer ici reviendrait exactement a ce qu'on vient de defaire.
             let fenetre = app.get_webview_window("principale").expect("fenetre creee");
+            let bulle = app.get_webview_window(compagnon::FENETRE_COMPAGNON);
             let sortie = app.handle().clone();
             std::thread::spawn(move || match reception.recv() {
                 Ok((cible, ne)) => {
@@ -635,6 +685,11 @@ fn main() {
                             "var x=window.__LARUCHE_TEXTES__||{};var t=document.getElementById('titre');if(t) t.textContent=x.dejaTitre||t.textContent;var d=document.getElementById('detail');if(d) d.textContent=x.dejaDetail||d.textContent;",
                         );
                     }
+                    if let Some(ref b) = bulle {
+                        if cible.scheme() == "http" || cible.scheme() == "https" {
+                            let _ = b.navigate(compagnon::url_compagnon(&cible));
+                        }
+                    }
                     let _ = fenetre.navigate(cible);
                 }
                 // Le fil est mort sans repondre: on ne laisse pas la fenetre sur un
@@ -650,14 +705,26 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("construction de l'application")
-        .run(move |_app, evenement| {
+        .run(move |app, evenement| match evenement {
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen {
+                has_visible_windows,
+                ..
+            } => {
+                if !has_visible_windows {
+                    compagnon::ouvrir_principale(app);
+                }
+            }
             // On n'arrete que ce qu'on a demarre. Un noeud qui tournait avant nous
             // continue apres nous - fermer la fenetre ne doit pas couper un service
             // que quelqu'un d'autre utilise.
-            if let tauri::RunEvent::Exit = evenement {
+            tauri::RunEvent::Exit => {
                 if let Some(c) = ENFANT.lock().expect("verrou enfant").as_mut() {
                     let _ = c.kill();
                 }
+            }
+            _ => {
+                let _ = app;
             }
         });
 }

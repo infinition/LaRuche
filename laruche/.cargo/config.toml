@@ -1,0 +1,8 @@
+# Le pont vers le modele embarque de macOS est ecrit en Swift, et la
+# concurrence Swift vit dans /usr/lib/swift sous un nom en @rpath. Ce chemin
+# doit figurer dans CHAQUE binaire qui finit par lier le pont, or un
+# `build.rs` de dependance ne transmet pas ses arguments d edition de liens:
+# seuls -l et -L remontent. Le poser ici le donne a tout l espace de travail,
+# en un seul endroit, et uniquement sur macOS.
+[target.'cfg(target_os = "macos")']
+rustflags = ["-C", "link-arg=-Wl,-rpath,/usr/lib/swift"]

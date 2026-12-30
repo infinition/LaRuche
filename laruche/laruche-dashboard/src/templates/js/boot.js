@@ -99,13 +99,16 @@
   LaRuche.i18n.applyStatic();
   // The tab labels just changed length: re-measure whether they still fit on one line.
   if(LaRuche.Header.fitNav) LaRuche.Header.fitNav();
+  var estCompagnon = !!(window.LaRuche && LaRuche.Compagnon && LaRuche.Compagnon.actif);
   LaRuche.Voice.init();
-  LaRuche.Feed.init();
-  if(LaRuche.Secrets && LaRuche.Secrets.init) LaRuche.Secrets.init();
-  if(LaRuche.Mesh && LaRuche.Mesh.init) LaRuche.Mesh.init();
+  if(!estCompagnon) LaRuche.Feed.init();
+  if(!estCompagnon && LaRuche.Secrets && LaRuche.Secrets.init) LaRuche.Secrets.init();
+  if(!estCompagnon && LaRuche.Mesh && LaRuche.Mesh.init) LaRuche.Mesh.init();
   // reposition mesh windows on page change and resize
-  window.addEventListener('hashchange', function(){ if(LaRuche.Mesh) LaRuche.Mesh.repositionWindows(); });
-  window.addEventListener('resize', function(){ if(LaRuche.Mesh) LaRuche.Mesh.repositionWindows(); });
+  if(!estCompagnon) {
+    window.addEventListener('hashchange', function(){ if(LaRuche.Mesh) LaRuche.Mesh.repositionWindows(); });
+    window.addEventListener('resize', function(){ if(LaRuche.Mesh) LaRuche.Mesh.repositionWindows(); });
+  }
   // Check auth first, then init router
   LaRuche.Auth.init(function(authenticated){
     LaRuche.WS.connect();
@@ -113,8 +116,9 @@
     LaRuche.Console.log('info','SPA','LaRuche SPA initialized');
     // Inside the auth callback, and only when signed in: greeting the login screen
     // with a setup checklist would be both useless and a small disclosure.
-    if(authenticated && LaRuche.Accueil) LaRuche.Accueil.init();
-    if(LaRuche.TableRonde) LaRuche.TableRonde.init();
+    if(authenticated && LaRuche.Accueil && !estCompagnon) LaRuche.Accueil.init();
+    if(LaRuche.TableRonde && !estCompagnon) LaRuche.TableRonde.init();
+    if(estCompagnon) LaRuche.Compagnon.init();
 
     // iOS virtual keyboard handler - adjust layout when keyboard opens/closes
     if(window.visualViewport) {
